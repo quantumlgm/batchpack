@@ -1,0 +1,27 @@
+from pathlib import Path
+
+
+class BatchpackError(Exception):
+    hint: str | None = None
+
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or self.hint)
+
+
+class ImageNotFoundError(BatchpackError):
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.hint = f"The file was not found at the path: {path}."
+        super().__init__(self.hint)
+
+
+class InvalidImageError(BatchpackError):
+    hint = "The file is not an image or contains an unsupported format."
+
+
+class CorruptedImageError(BatchpackError):
+    hint = "The file is corrupted."
+
+
+class ImageTooLargeError(BatchpackError):
+    hint = "The file is too large."

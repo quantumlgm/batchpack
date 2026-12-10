@@ -40,7 +40,9 @@ def convert_image(
     ],
     ext: Annotated[
         TargetFormat,
-        typer.Argument(...)
+        typer.Argument(
+            parser=TargetFormat
+        )
     ]
 ):
     print("[green]success[/green]")
