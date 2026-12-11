@@ -17,9 +17,7 @@ def image_check(path: Path):
         raise CorruptedImageError()
 
     try:
-        with Image.open(path) as image:
-            if image.format not in SupportedExtension:
-                raise
+        with Image.open(path) as image:            
             image.verify()
 
         with Image.open(path) as image:

@@ -25,3 +25,7 @@ class CorruptedImageError(BatchpackError):
 
 class ImageTooLargeError(BatchpackError):
     hint = "The file is too large."
+
+
+class ImageAlreadyExistError(BatchpackError):
+    hint = "The image already exist."
