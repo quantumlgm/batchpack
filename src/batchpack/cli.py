@@ -1,15 +1,14 @@
 from importlib.metadata import version
 from pathlib import Path
 from typing import Annotated
-from rich.panel import Panel
-from rich.prompt import Confirm
-import typer
 
-from batchpack.display import console, print_saved, run_with_progress, run_with_spinner
+import typer
+from rich.prompt import Confirm
+
 from batchpack.core.convert import collect_paths, convert_directory, convert_image
 from batchpack.core.exceptions import ImageAlreadyExistError, ImageSkippedError
 from batchpack.core.types import TargetFormat
-
+from batchpack.display import console, print_saved
 
 app = typer.Typer(no_args_is_help=True)
 
@@ -19,7 +18,7 @@ def _version_callback(value: bool) -> None:
         console.print("batchpack", version("batchpack"))
         raise typer.Exit()
 
-    
+
 @app.callback()
 def main(
     _: Annotated[
@@ -39,72 +38,66 @@ def main(
 @app.command("convert")
 def convert_command(
     path: Annotated[
-        Path,
-        typer.Argument(file_okay=True, dir_okay=True, exists=True, readable=True)
+        Path, typer.Argument(file_okay=True, dir_okay=True, exists=True, readable=True)
     ],
-    ext: Annotated[
-        TargetFormat,
-        typer.Argument(
-            parser=TargetFormat
-        )
-    ],
+    ext: Annotated[TargetFormat, typer.Argument(parser=TargetFormat)],
     force: Annotated[
-        bool,
-        typer.Option("--force", "-F", help="Overwrite existing files.")
+        bool, typer.Option("--force", "-F", help="Overwrite existing files.")
     ] = False,
     soft: Annotated[
-        bool,
-        typer.Option("--soft", "-S", help="Skip existing files.")
+        bool, typer.Option("--soft", "-S", help="Skip existing files.")
     ] = False,
     recursive: Annotated[
-        bool,
-        typer.Option("--recursive", "-R", help="Process directories recursively")
-    ] = False
-):  
+        bool, typer.Option("--recursive", "-R", help="Process directories recursively.")
+    ] = False,
+    output: Annotated[
+        Path | None,
+        typer.Option(
+            "--output",
+            "-O",
+            help="Specify the output folder.",
+            file_okay=False,
+            dir_okay=True,
+        ),
+    ] = None,
+):
     if force and soft:
         raise typer.BadParameter("Flags --force and --soft cannot be used together.")
-    
+
     if path.is_file():
         if recursive:
             raise typer.BadParameter("--recursive can only be used with a directory.")
-        
-        description = f"Converting {path.name}..."
+
         try:
-            result_path = run_with_spinner(
-                func=convert_image, 
-                description=description,
-                path=path, 
-                target_format=ext
-            )                        
+            result_path = convert_image(
+                path=path, target_format=ext, soft=soft, force=force, output=output
+            )
         except ImageAlreadyExistError:
-            should_overwrite = Confirm.ask("Such file already exists. Overwrite?", default=False)
+            should_overwrite = Confirm.ask(
+                "Such file already exists. Overwrite?", default=False
+            )
             if not should_overwrite:
                 console.print("[yellow]Cancelled.[/yellow]")
                 raise typer.Exit(code=0)
 
-            result_path = run_with_spinner(
-                func=convert_image, 
-                description=description,
-                path=path, 
-                target_format=ext,  
-                overwrite=True
+            result_path = convert_image(
+                path=path,
+                target_format=ext,
+                soft=soft,
+                output=output,
+                overwrite=should_overwrite,
             )
         except ImageSkippedError:
             console.print(
                 f"[yellow]Skipped:[/yellow] [cyan]{path.with_suffix(f'.{ext}').resolve()}[/cyan]"
-            )   
+            )
             raise typer.Exit(code=0)
-        print_saved(result_path)    
+        print_saved(result_path)
 
     elif path.is_dir():
         files = collect_paths(path=path, recursive=recursive)
-        description = f"Converting {path.name}..."
         try:
-            converted = run_with_progress(
-                items=convert_directory(files=files, target_format=ext),
-                description=description,
-                total=len(files),
-            )
+            converted = convert_directory(files=files, output=output, target_format=ext)
         except ImageAlreadyExistError:
             should_overwrite = Confirm.ask(
                 "Such file already exists. Overwrite?",
@@ -114,20 +107,11 @@ def convert_command(
                 console.print("[yellow]Cancelled.[/yellow]")
                 raise typer.Exit(code=0)
 
-            converted = run_with_progress(
-                items=convert_directory(
-                    files=files,
-                    target_format=ext,
-                    overwrite=True,
-                ),
-                description=description,
-                total=len(files),
+            converted = convert_directory(
+                files=files,
+                target_format=ext,
+                output=output,
+                overwrite=True,
             )
-
-        console.print(
-            Panel.fit(
-                f"[bold green]✔[/bold green] Converted [cyan]{len(converted)}[/cyan] file(s)",
-                border_style="green",
-                title="Batchpack",
-            )
-        )
+        for c in converted:
+            print_saved(c)

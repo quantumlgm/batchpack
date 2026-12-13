@@ -1,8 +1,7 @@
 from enum import StrEnum
-from typing import Self
 
 
-class TargetFormat(StrEnum):    
+class TargetFormat(StrEnum):
     JPEG = "jpeg"
     PNG = "png"
     WEBP = "webp"
@@ -13,9 +12,9 @@ class TargetFormat(StrEnum):
 
     @classmethod
     def _missing_(cls, value: object):
-        if not isinstance(value, str): 
+        if not isinstance(value, str):
             return None
-        
+
         cleaned = value.lower().lstrip(".")
         if cleaned == "jpg":
             return cls.JPEG

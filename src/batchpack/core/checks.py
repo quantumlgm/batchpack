@@ -2,14 +2,20 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from batchpack.core.exceptions import BatchpackError, CorruptedImageError, ImageNotFoundError, ImageTooLargeError, InvalidImageError
+from batchpack.core.exceptions import (
+    BatchpackError,
+    CorruptedImageError,
+    ImageNotFoundError,
+    ImageTooLargeError,
+    InvalidImageError,
+)
 from batchpack.core.types import SupportedExtension
 
 
 def image_check(path: Path):
     if not path.is_file():
         raise ImageNotFoundError(path)
-    
+
     if path.suffix.lower() not in SupportedExtension:
         raise InvalidImageError()
 
@@ -17,17 +23,14 @@ def image_check(path: Path):
         raise CorruptedImageError()
 
     try:
-        with Image.open(path) as image:            
+        with Image.open(path) as image:
             image.verify()
 
         with Image.open(path) as image:
-            image.load()            
+            image.load()
     except BatchpackError:
         raise
     except UnidentifiedImageError as err:
         raise InvalidImageError() from err
     except Image.DecompressionBombError as err:
         raise ImageTooLargeError() from err
-    except OSError as err:
-        raise CorruptedImageError() from err
-    
