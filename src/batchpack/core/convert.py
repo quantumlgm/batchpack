@@ -15,22 +15,13 @@ def convert_image(
     path: Path,
     target_format: TargetFormat,
     force: bool = False,
-    soft: bool = False,
     output: Path | None = None,
-    overwrite: bool = False,
+    output_path: Path | None = None,
 ) -> Path:
     image_check(path)
 
-    base_dir = output if output is not None else path.parent
-    output_path = (base_dir / path.name).with_suffix(f".{target_format}")
-
-    if output_path.exists():
-        if force or overwrite:
-            pass
-        elif soft:
-            raise ImageSkippedError()
-        else:
-            output_path = _next_available_path(output_path)
+    if output_path is None:
+        output_path = _resolve_output_path(path, target_format, output, force)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -57,15 +48,26 @@ def convert_image(
         return output_path
 
 
-def _next_available_path(candidate: Path) -> Path:
-    counter = 1
-    while True:
-        next_path = candidate.with_name(
-            f"{candidate.stem} ({counter}){candidate.suffix}"
-        )
-        if not next_path.exists():
-            return next_path
-        counter += 1
+def _resolve_output_path(
+    path: Path,
+    target_format: TargetFormat,
+    output: Path | None = None,
+    force: bool = False,
+    reserved: set[Path] | None = None,
+) -> Path:
+    base_dir = output if output is not None else path.parent
+    output_path = (base_dir / path.name).with_suffix(f".{target_format}")
+
+    if TargetFormat(path.suffix) == target_format:
+        raise ImageSkippedError()
+
+    if reserved is not None and output_path in reserved:
+        raise ImageSkippedError()
+
+    if output_path.exists() and not force:
+        raise ImageSkippedError()
+
+    return output_path
 
 
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
@@ -86,18 +88,35 @@ def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
 def convert_directory(
     files: list[Path],
     target_format: TargetFormat,
+    force: bool = False,
     output: Path | None = None,
-    overwrite: bool = False,
 ) -> list[Path]:
-    with ProcessPoolExecutor() as executor:
+    reserved: set[Path] = set()
+    planned: list[tuple[Path, Path]] = []
+
+    for path in files:
+        try:
+            output_path = _resolve_output_path(
+                path=path,
+                target_format=target_format,
+                force=force,
+                reserved=reserved,
+                output=output,
+            )
+            reserved.add(output_path)
+            planned.append((path, output_path))
+        except ImageSkippedError:
+            continue
+
+    with ProcessPoolExecutor(max_workers=2) as executor:
         tasks = [
             executor.submit(
                 convert_image,
                 path=path,
                 target_format=target_format,
-                output=output,
-                overwrite=overwrite,
+                force=force,
+                output_path=output_path,
             )
-            for path in files
+            for path, output_path in planned
         ]
         return [task.result() for task in as_completed(tasks)]

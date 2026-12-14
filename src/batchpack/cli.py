@@ -3,11 +3,10 @@ from pathlib import Path
 from typing import Annotated
 
 import typer
-from rich.prompt import Confirm
 
 from batchpack.core.convert import collect_paths, convert_directory, convert_image
-from batchpack.core.exceptions import ImageAlreadyExistError, ImageSkippedError
-from batchpack.core.types import TargetFormat
+from batchpack.core.exceptions import ImageSkippedError
+from batchpack.core.types import SupportedExtension, TargetFormat
 from batchpack.display import console, print_saved
 
 app = typer.Typer(no_args_is_help=True)
@@ -44,9 +43,6 @@ def convert_command(
     force: Annotated[
         bool, typer.Option("--force", "-F", help="Overwrite existing files.")
     ] = False,
-    soft: Annotated[
-        bool, typer.Option("--soft", "-S", help="Skip existing files.")
-    ] = False,
     recursive: Annotated[
         bool, typer.Option("--recursive", "-R", help="Process directories recursively.")
     ] = False,
@@ -61,31 +57,19 @@ def convert_command(
         ),
     ] = None,
 ):
-    if force and soft:
-        raise typer.BadParameter("Flags --force and --soft cannot be used together.")
-
+    if (
+        path.suffix.lower() in SupportedExtension
+        and TargetFormat(path.suffix) == ext
+    ):
+        raise typer.BadParameter("Already in target format.")
+    
     if path.is_file():
         if recursive:
             raise typer.BadParameter("--recursive can only be used with a directory.")
 
         try:
             result_path = convert_image(
-                path=path, target_format=ext, soft=soft, force=force, output=output
-            )
-        except ImageAlreadyExistError:
-            should_overwrite = Confirm.ask(
-                "Such file already exists. Overwrite?", default=False
-            )
-            if not should_overwrite:
-                console.print("[yellow]Cancelled.[/yellow]")
-                raise typer.Exit(code=0)
-
-            result_path = convert_image(
-                path=path,
-                target_format=ext,
-                soft=soft,
-                output=output,
-                overwrite=should_overwrite,
+                path=path, target_format=ext, force=force, output=output
             )
         except ImageSkippedError:
             console.print(
@@ -96,22 +80,8 @@ def convert_command(
 
     elif path.is_dir():
         files = collect_paths(path=path, recursive=recursive)
-        try:
-            converted = convert_directory(files=files, output=output, target_format=ext)
-        except ImageAlreadyExistError:
-            should_overwrite = Confirm.ask(
-                "Such file already exists. Overwrite?",
-                default=False,
-            )
-            if not should_overwrite:
-                console.print("[yellow]Cancelled.[/yellow]")
-                raise typer.Exit(code=0)
-
-            converted = convert_directory(
-                files=files,
-                target_format=ext,
-                output=output,
-                overwrite=True,
-            )
+        converted = convert_directory(
+            files=files, output=output, target_format=ext, force=force
+        )
         for c in converted:
             print_saved(c)

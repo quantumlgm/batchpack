@@ -27,10 +27,6 @@ class ImageTooLargeError(BatchpackError):
     hint = "The file is too large."
 
 
-class ImageAlreadyExistError(BatchpackError):
-    hint = "The image already exist."
-
-
 class ImageSkippedError(BatchpackError):
     hint = "The image is skipped."
 
