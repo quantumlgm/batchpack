@@ -35,3 +35,9 @@ class SupportedExtension(StrEnum):
     ICO = ".ico"
     BMP = ".bmp"
     TIFF = ".tiff"
+
+
+class SlimPreset(StrEnum):
+    GENTLY = "gently"
+    HARD = "hard"
+    EXTRA = "extra"

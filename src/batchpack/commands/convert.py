@@ -11,20 +11,27 @@ from batchpack.display import console, print_saved
 
 def convert_command(
     path: Annotated[
-        Path, typer.Argument(file_okay=True, dir_okay=True, exists=True, readable=True)
+        Path,
+        typer.Argument(
+            file_okay=True,
+            dir_okay=True,
+            exists=True,
+            readable=True,
+            help="Path to the file",
+        ),
     ],
     ext: Annotated[TargetFormat, typer.Argument(parser=TargetFormat)],
     force: Annotated[
-        bool, typer.Option("--force", "-F", help="Overwrite existing files.")
+        bool, typer.Option("--force", "-f", help="Overwrite existing files.")
     ] = False,
     recursive: Annotated[
-        bool, typer.Option("--recursive", "-R", help="Process directories recursively.")
+        bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
     ] = False,
     output: Annotated[
         Path | None,
         typer.Option(
             "--output",
-            "-O",
+            "-o",
             help="Specify the output folder.",
             file_okay=False,
             dir_okay=True,
