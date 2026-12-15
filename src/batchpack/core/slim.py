@@ -1,3 +1,4 @@
+import io
 from pathlib import Path
 
 from PIL import Image
@@ -12,11 +13,12 @@ def slim_image(
 ) -> None:
     image_check(path=path)
 
+    params: dict = {}
     ext = path.suffix.lower()
     output_path = path.with_stem(f"{path.stem}_{preset}")
 
-    if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
-        with Image.open(path) as image:
+    with Image.open(path) as image:
+        if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
             params: dict = {"optimize": True, "progressive": True}
 
             if preset == SlimPreset.GENTLY:
@@ -32,11 +34,7 @@ def slim_image(
             elif preset == SlimPreset.EXTRA:
                 params.update({"quality": 60, "subsampling": 2})
 
-            image.save(output_path, **params)
-    elif ext == SupportedExtension.PNG:
-        with Image.open(path) as image:
-            params: dict = {}
-
+        elif ext == SupportedExtension.PNG:            
             if preset == SlimPreset.GENTLY:
                 params["compress_level"] = 5
             elif preset == SlimPreset.HARD:
@@ -45,11 +43,8 @@ def slim_image(
                 if image.mode != "P":
                     image = image.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
                 params.update({"compress_level": 9, "optimize": True})
-            image.save(output_path, **params)
-    elif ext == SupportedExtension.WEBP:
-        with Image.open(path) as image:
-            params: dict = {}
 
+        elif ext == SupportedExtension.WEBP:
             if preset == SlimPreset.GENTLY:
                 if icc := image.info.get("icc_profile"):
                     params["icc_profile"] = icc
@@ -64,12 +59,8 @@ def slim_image(
                 params.update(
                     {"quality": 60, "method": 6, "lossless": False, "alpha_quality": 80}
                 )
-            image.save(output_path, **params)
 
-    elif ext == SupportedExtension.AVIF:
-        with Image.open(path) as image:
-            params: dict = {}
-
+        elif ext == SupportedExtension.AVIF:
             if preset == SlimPreset.GENTLY:
                 if icc := image.info.get("icc_profile"):
                     params["icc_profile"] = icc
@@ -81,37 +72,27 @@ def slim_image(
                     params["icc_profile"] = icc
                 params.update({"quality": 65, "speed": 3, "subsampling": "4:2:2"})
             elif preset == SlimPreset.EXTRA:
-                params.update({"quality": 50, "speed": 2, "subsampling": "4:2:0"})
-            image.save(output_path, **params)
+                params.update({"quality": 50, "speed": 2, "subsampling": "4:2:0"})                
 
-    elif ext == SupportedExtension.TIFF:
-        with Image.open(path) as image:
-            params: dict = {}
-
+        elif ext == SupportedExtension.TIFF:
             if preset == SlimPreset.GENTLY:
                 params["compression"] = "tiff_lzw"
             elif preset == SlimPreset.HARD:
                 params["compression"] = "tiff_adobe_deflate"
             elif preset == SlimPreset.EXTRA:
+                if image.mode not in ("RGB", "L"): 
+                    image = image.convert("RGB")
                 params["compression"] = "jpeg"
-            image.save(output_path, **params)
 
-    elif ext == SupportedExtension.BMP:
-        with Image.open(path) as image:
-            params: dict = {}
-
+        elif ext == SupportedExtension.BMP:
             if preset == SlimPreset.GENTLY:
                 image = image.quantize(colors=256)
             elif preset == SlimPreset.HARD:
                 image = image.quantize(colors=128)
             elif preset == SlimPreset.EXTRA:
                 image = image.quantize(colors=32)
-            image.save(output_path, **params)
 
-    elif ext == SupportedExtension.ICO:
-        with Image.open(path) as image:
-            params: dict = {}
-
+        elif ext == SupportedExtension.ICO:
             if preset == SlimPreset.GENTLY:
                 pass
             elif preset == SlimPreset.HARD:
@@ -121,4 +102,13 @@ def slim_image(
                 if image.mode != "P":
                     image = image.quantize(colors=64, method=Image.Quantize.FASTOCTREE)
                 params["sizes"] = [(128, 128), (64, 64), (32, 32), (16, 16)]
-            image.save(output_path, **params)
+            
+        buf = io.BytesIO()
+        save_format = image.format or ext.lstrip(".").upper()
+        image.save(buf, format=save_format, **params)
+        
+        original_size = path.stat().st_size
+        new_size = buf.tell()
+
+        if new_size < original_size:
+            output_path.write_bytes(buf.getvalue())
