@@ -28,7 +28,7 @@ def convert_command(
     recursive: Annotated[
         bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
     ] = False,
-    output: Annotated[
+    output_dir: Annotated[
         Path | None,
         typer.Option(
             "--output",
@@ -40,7 +40,7 @@ def convert_command(
     ] = None,
 ):
     if path.suffix.lower() in SupportedExtension and TargetFormat(path.suffix) == ext:
-        raise typer.BadParameter("Already in target format.")
+        raise typer.BadParameter("The image already in target format.")
 
     if path.is_file():
         if recursive:
@@ -48,7 +48,7 @@ def convert_command(
 
         try:
             result_path = convert_image(
-                path=path, target_format=ext, force=force, output=output
+                path=path, target_format=ext, force=force, output_dir=output_dir
             )
         except ImageSkippedError:
             console.print(
@@ -59,8 +59,8 @@ def convert_command(
 
     elif path.is_dir():
         files = collect_paths(path=path, recursive=recursive)
-        converted = convert_directory(
-            files=files, output=output, target_format=ext, force=force
+        results = convert_directory(
+            files=files, output_dir=output_dir, target_format=ext, force=force
         )
-        for c in converted:
-            print_saved(c)
+        for r in results:
+            print_saved(r)

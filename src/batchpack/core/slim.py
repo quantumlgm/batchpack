@@ -1,21 +1,29 @@
+from concurrent.futures import ProcessPoolExecutor, as_completed
 import io
 from pathlib import Path
 
 from PIL import Image
 
 from batchpack.core.checks import image_check
+from batchpack.core.exceptions import ImageSkippedError
+from batchpack.core.helpers import resolve_output_path
 from batchpack.core.types import SlimPreset, SupportedExtension
 
 
 def slim_image(
     path: Path,
     preset: SlimPreset = SlimPreset.HARD,
-) -> None:
+    force: bool = False, 
+    output_dir: Path | None = None, 
+    output_path: Path | None = None,
+) -> Path:
     image_check(path=path)
 
     params: dict = {}
     ext = path.suffix.lower()
-    output_path = path.with_stem(f"{path.stem}_{preset}")
+
+    if output_path is None:
+        output_path = resolve_output_path(path=path, mode=preset, force=force, output_dir=output_dir)
 
     with Image.open(path) as image:
         if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
@@ -111,4 +119,52 @@ def slim_image(
         new_size = buf.tell()
 
         if new_size < original_size:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(buf.getvalue())
+            return output_path
+        raise ImageSkippedError(message="The new image is larger than the original.")
+
+
+def slim_directory(    
+    files: list[Path],
+    preset: SlimPreset,
+    force: bool = False,
+    output_dir: Path | None = None
+):
+    reserved: set[Path] = set()
+    planned: list[tuple[Path, Path]] = []
+
+    for path in files:
+        try: 
+            output_path = resolve_output_path(
+                path=path,
+                mode=preset,
+                force=force,
+                reserved=reserved,
+                output_dir=output_dir,
+            )
+            reserved.add(output_path)
+            planned.append((path, output_path))
+        except ImageSkippedError:
+            continue
+
+    
+    with ProcessPoolExecutor() as executor:
+        saved_paths: list[Path] = []
+        tasks = [
+            executor.submit(
+                slim_image,
+                path=path,
+                preset=preset,
+                force=force,
+                output_path=output_path,
+            )
+            for path, output_path in planned
+        ]
+        for task in as_completed(tasks):
+            try:
+                saved_paths.append(task.result())
+            except ImageSkippedError:
+                continue
+
+        return saved_paths  

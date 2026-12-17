@@ -4,25 +4,24 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from batchpack.core.checks import image_check
-from batchpack.core.exceptions import (
-    EmptyDirectoryError,
+from batchpack.core.exceptions import (    
     ImageSkippedError,
 )
 from batchpack.core.helpers import resolve_output_path
-from batchpack.core.types import SupportedExtension, TargetFormat
+from batchpack.core.types import TargetFormat
 
 
 def convert_image(
     path: Path,
     target_format: TargetFormat,
     force: bool = False,
-    output: Path | None = None,
+    output_dir: Path | None = None,
     output_path: Path | None = None,
 ) -> Path:
     image_check(path)
 
     if output_path is None:
-        output_path = resolve_output_path(path, target_format, output, force)
+        output_path = resolve_output_path(path, target_format, output_dir, force)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -53,7 +52,7 @@ def convert_directory(
     files: list[Path],
     target_format: TargetFormat,
     force: bool = False,
-    output: Path | None = None,
+    output_dir: Path | None = None,
 ) -> list[Path]:
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
@@ -62,17 +61,17 @@ def convert_directory(
         try:
             output_path = resolve_output_path(
                 path=path,
-                target_format=target_format,
+                mode=target_format,
                 force=force,
                 reserved=reserved,
-                output=output,
+                output_dir=output_dir,
             )
             reserved.add(output_path)
             planned.append((path, output_path))
         except ImageSkippedError:
             continue
 
-    with ProcessPoolExecutor(max_workers=2) as executor:
+    with ProcessPoolExecutor() as executor:
         tasks = [
             executor.submit(
                 convert_image,
