@@ -41,9 +41,8 @@ def clear_image(
             clean_exif = Image.Exif()
             exif_sub_ifd: dict = {}
 
-            if keep_geo:
-                if gps_ifd := raw_exif.get_ifd(ExifTags.IFD.GPSInfo):
-                    clean_exif[ExifTags.IFD.GPSInfo] = dict(gps_ifd)
+            if keep_geo and (gps_ifd := raw_exif.get_ifd(ExifTags.IFD.GPSInfo)):
+                clean_exif[ExifTags.IFD.GPSInfo] = dict(gps_ifd)
 
             if keep_date:
                 for tag in (ExifTags.Base.DateTime,):

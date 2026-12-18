@@ -5,6 +5,7 @@ import typer
 
 from batchpack.commands.clear import clear_command
 from batchpack.commands.convert import convert_command
+from batchpack.commands.inspect import inspect_command
 from batchpack.commands.optimize import optimize_command
 from batchpack.display import console
 
@@ -47,4 +48,7 @@ app.command(
 )(optimize_command)
 app.command(name="clear", help="Strip EXIF, GPS, and other metadata from images.")(
     clear_command
+)
+app.command(name="inspect", help="Strip EXIF, GPS, and other metadata from images.")(
+    inspect_command
 )
