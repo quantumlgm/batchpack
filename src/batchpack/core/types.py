@@ -37,7 +37,7 @@ class SupportedExtension(StrEnum):
     TIFF = ".tiff"
 
 
-class SlimPreset(StrEnum):
+class OptimizePreset(StrEnum):
     GENTLY = "gently"
     HARD = "hard"
     EXTRA = "extra"

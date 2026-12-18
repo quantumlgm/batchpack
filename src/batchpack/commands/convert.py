@@ -18,7 +18,7 @@ def convert_command(
             dir_okay=True,
             exists=True,
             readable=True,
-            help="Path to the file",
+            help="Path to the file or directory",
         ),
     ],
     ext: Annotated[TargetFormat, typer.Argument(parser=TargetFormat)],

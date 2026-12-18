@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from batchpack.core.checks import image_check
-from batchpack.core.exceptions import (    
+from batchpack.core.exceptions import (
     ImageSkippedError,
 )
 from batchpack.core.helpers import resolve_output_path
@@ -18,12 +18,12 @@ def convert_image(
     output_dir: Path | None = None,
     output_path: Path | None = None,
 ) -> Path:
-    image_check(path)
+    image_check(path=path)
 
     if output_path is None:
-        output_path = resolve_output_path(path, target_format, output_dir, force)
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path = resolve_output_path(
+            path=path, mode=target_format, output_dir=output_dir, force=force
+        )
 
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
@@ -46,7 +46,7 @@ def convert_image(
 
         image.save(output_path, format=target_format.upper())
         return output_path
-    
+
 
 def convert_directory(
     files: list[Path],
@@ -72,6 +72,7 @@ def convert_directory(
             continue
 
     with ProcessPoolExecutor() as executor:
+        saved_paths: list[Path] = []
         tasks = [
             executor.submit(
                 convert_image,
@@ -82,4 +83,10 @@ def convert_directory(
             )
             for path, output_path in planned
         ]
-        return [task.result() for task in as_completed(tasks)]
+        for task in as_completed(tasks):
+            try:
+                saved_paths.append(task.result())
+            except ImageSkippedError:
+                continue
+
+        return saved_paths

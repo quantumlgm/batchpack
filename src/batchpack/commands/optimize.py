@@ -5,21 +5,25 @@ import typer
 
 from batchpack.core.exceptions import ImageSkippedError
 from batchpack.core.helpers import collect_paths
-from batchpack.core.slim import slim_directory, slim_image
-from batchpack.core.types import SlimPreset
+from batchpack.core.optimize import slim_directory, slim_image
+from batchpack.core.types import OptimizePreset
 from batchpack.display import console, print_saved
 
 
-def slim_command(
+def optimize_command(
     path: Annotated[
         Path,
         typer.Argument(
-            file_okay=True, exists=True, readable=True, help="Path to the file"
+            file_okay=True,
+            dir_okay=True,
+            exists=True,
+            readable=True,
+            help="Path to the file or directory",
         ),
     ],
     preset: Annotated[
-        SlimPreset, typer.Argument(help="Compression preset")
-    ] = SlimPreset.HARD,
+        OptimizePreset, typer.Argument(help="Compression preset")
+    ] = OptimizePreset.HARD,
     force: Annotated[
         bool, typer.Option("--force", "-f", help="Overwrite existing files.")
     ] = False,
@@ -41,7 +45,7 @@ def slim_command(
     if path.is_file():
         if recursive:
             raise typer.BadParameter("--recursive can only be used with a directory.")
-        if not force and path.stem.endswith(f"_{preset}"):            
+        if not force and path.stem.endswith(f"_{preset}"):
             raise typer.BadParameter("The image is already compressed.")
 
         try:

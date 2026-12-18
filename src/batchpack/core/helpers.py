@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from batchpack.core.exceptions import EmptyDirectoryError, ImageSkippedError
-from batchpack.core.types import SlimPreset, SupportedExtension, TargetFormat
+from batchpack.core.types import OptimizePreset, SupportedExtension, TargetFormat
 
 
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
@@ -19,22 +19,30 @@ def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
     return paths
 
 
+type Modes = TargetFormat | OptimizePreset
+
+
 def resolve_output_path(
     path: Path,
-    mode: TargetFormat | SlimPreset,
+    mode: Modes | None = None,
     output_dir: Path | None = None,
     force: bool = False,
     reserved: set[Path] | None = None,
 ) -> Path:
     base_dir = output_dir if output_dir is not None else path.parent
+
     if isinstance(mode, TargetFormat):
         if TargetFormat(path.suffix) == mode:
             raise ImageSkippedError()
         output_path = (base_dir / path.name).with_suffix(f".{mode}")
-    elif isinstance(mode, SlimPreset):
+    elif isinstance(mode, OptimizePreset):
         if not force and path.stem.endswith(f"_{mode}"):
             raise ImageSkippedError()
         output_path = (base_dir / path.name).with_stem(f"{path.stem}_{mode}")
+    else:
+        if not force and path.stem.endswith("_cleared"):
+            raise ImageSkippedError()
+        output_path = (base_dir / path.name).with_stem(f"{path.stem}_cleared")
 
     if reserved is not None and output_path in reserved:
         raise ImageSkippedError()
@@ -42,4 +50,5 @@ def resolve_output_path(
     if output_path.exists() and not force:
         raise ImageSkippedError()
 
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     return output_path
