@@ -54,7 +54,7 @@ def convert_command(
             console.print(
                 f"[yellow]Skipped:[/yellow] [cyan]{path.with_suffix(f'.{ext}').resolve()}[/cyan]"
             )
-            raise typer.Exit(code=0)
+            raise typer.Exit(code=0) from None
         print_saved(result_path)
 
     elif path.is_dir():

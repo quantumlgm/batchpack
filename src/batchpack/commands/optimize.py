@@ -56,7 +56,7 @@ def optimize_command(
             console.print(
                 f"[yellow]Skipped:[/yellow] [cyan]{path.with_stem(f'{path.stem}_{preset}').resolve()}[/cyan]"
             )
-            raise typer.Exit(code=0)
+            raise typer.Exit(code=0) from None
         print_saved(result_path)
 
     elif path.is_dir():
