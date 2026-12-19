@@ -1,16 +1,37 @@
 [project]
 name = "batchpack"
 version = "0.1.0"
-description = "Add your description here"
-readme = "README.md"
-authors = [
-    { name = "Ruslan", email = "v209861@gmail.com" }
+description = "CLI tool for batch image conversion, optimization, and metadata inspection"
+license = { text = "GPL-3.0" }
+keywords = [
+    "cli",
+    "image",
+    "converter",
+    "optimizer",
+    "webp",
+    "avif",
+    "png",
+    "jpeg",
 ]
-requires-python = ">=3.14"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+    "Typing :: Typed",
+]
+readme = "README.md"
+authors = [{ name = "Ruslan", email = "v209861@gmail.com" }]
+requires-python = ">=3.12"
 dependencies = [
     "pillow>=13.0.0",
     "rich>=15.0.0",
     "typer>=0.29.3",
+    "zensical>=0.1.7",
 ]
 
 [project.scripts]
@@ -20,3 +41,13 @@ bp = "batchpack.cli:app"
 [build-system]
 requires = ["uv_build>=0.13.5,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.390",
+    "ruff>=0.9.6",
+]
+
+[tool.pyright]
+typeCheckingMode = "standard"
