@@ -1,3 +1,4 @@
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -68,6 +69,7 @@ RecursiveParam = Annotated[
     bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
 ]
 
+
 OutputDirParam = Annotated[
     Path | None,
     typer.Option(
@@ -78,3 +80,49 @@ OutputDirParam = Annotated[
         dir_okay=True,
     ),
 ]
+
+
+class FileStatus(StrEnum):
+    SUCCESS = "success"
+    SKIPPED = "skipped"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class FileResult:
+    path: Path
+    output: Path | None = None
+    status: FileStatus = FileStatus.SUCCESS
+    bytes_before: int = 0
+    bytes_after: int = 0
+    error: str | None = None
+
+
+@dataclass(slots=True)
+class BatchReport:
+    action_label: str
+    results: list[FileResult] = field(default_factory=list)
+
+    @property
+    def success_count(self) -> int:
+        return sum(1 for r in self.results if r.status is FileStatus.SUCCESS)
+
+    @property
+    def skipped_count(self) -> int:
+        return sum(1 for r in self.results if r.status is FileStatus.SKIPPED)
+
+    @property
+    def error_count(self) -> int:
+        return sum(1 for r in self.results if r.status is FileStatus.ERROR)
+
+    @property
+    def total_before(self) -> int:
+        return sum(
+            r.bytes_before for r in self.results if r.status is FileStatus.SUCCESS
+        )
+
+    @property
+    def total_after(self) -> int:
+        return sum(
+            r.bytes_after for r in self.results if r.status is FileStatus.SUCCESS
+        )
