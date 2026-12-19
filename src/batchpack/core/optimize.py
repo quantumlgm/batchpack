@@ -5,9 +5,9 @@ from pathlib import Path
 from PIL import Image
 
 from batchpack.core.checks import image_check
-from batchpack.core.exceptions import ImageSkippedError
-from batchpack.core.helpers import resolve_output_path
-from batchpack.core.types import OptimizePreset, SupportedExtension
+from batchpack.exceptions import ImageSkippedError
+from batchpack.helpers import resolve_output_path
+from batchpack.types import OptimizePreset, SupportedExtension
 
 
 def slim_image(

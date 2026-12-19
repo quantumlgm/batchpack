@@ -3,11 +3,11 @@ from typing import Annotated
 
 import typer
 
-from batchpack.core.exceptions import ImageSkippedError
-from batchpack.core.helpers import collect_paths
 from batchpack.core.optimize import slim_directory, slim_image
-from batchpack.core.types import OptimizePreset
 from batchpack.display import console, print_saved
+from batchpack.exceptions import ImageSkippedError
+from batchpack.helpers import collect_paths
+from batchpack.types import OptimizePreset
 
 
 def optimize_command(

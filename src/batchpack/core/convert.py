@@ -4,11 +4,11 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from batchpack.core.checks import image_check
-from batchpack.core.exceptions import (
+from batchpack.exceptions import (
     ImageSkippedError,
 )
-from batchpack.core.helpers import resolve_output_path
-from batchpack.core.types import TargetFormat
+from batchpack.helpers import resolve_output_path
+from batchpack.types import TargetFormat
 
 
 def convert_image(

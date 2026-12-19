@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from batchpack.core.exceptions import EmptyDirectoryError, ImageSkippedError
-from batchpack.core.types import OptimizePreset, SupportedExtension, TargetFormat
+from batchpack.exceptions import EmptyDirectoryError, ImageSkippedError
+from batchpack.types import OptimizePreset, SupportedExtension, TargetFormat
 
 
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:

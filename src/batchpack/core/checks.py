@@ -2,14 +2,14 @@ from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
-from batchpack.core.exceptions import (
+from batchpack.exceptions import (
     BatchpackError,
     CorruptedImageError,
     ImageNotFoundError,
     ImageTooLargeError,
     InvalidImageError,
 )
-from batchpack.core.types import SupportedExtension
+from batchpack.types import SupportedExtension
 
 
 def image_check(path: Path):
