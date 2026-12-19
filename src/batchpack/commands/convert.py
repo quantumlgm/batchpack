@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -7,38 +6,23 @@ from batchpack.core.convert import convert_directory, convert_image
 from batchpack.display import console, print_saved
 from batchpack.exceptions import ImageSkippedError
 from batchpack.helpers import collect_paths
-from batchpack.types import SupportedExtension, TargetFormat
+from batchpack.types import (
+    ForceParam,
+    OutputDirParam,
+    PathParam,
+    RecursiveParam,
+    SupportedExtension,
+    TargetFormat,
+)
 
 
 def convert_command(
-    path: Annotated[
-        Path,
-        typer.Argument(
-            file_okay=True,
-            dir_okay=True,
-            exists=True,
-            readable=True,
-            help="Path to the file or directory",
-        ),
-    ],
+    path: PathParam,
     ext: Annotated[TargetFormat, typer.Argument(parser=TargetFormat)],
-    force: Annotated[
-        bool, typer.Option("--force", "-f", help="Overwrite existing files.")
-    ] = False,
-    recursive: Annotated[
-        bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
-    ] = False,
-    output_dir: Annotated[
-        Path | None,
-        typer.Option(
-            "--output",
-            "-o",
-            help="Specify the output folder.",
-            file_okay=False,
-            dir_okay=True,
-        ),
-    ] = None,
-):
+    force: ForceParam = False,
+    recursive: RecursiveParam = False,
+    output_dir: OutputDirParam = None,
+) -> None:
     if path.suffix.lower() in SupportedExtension and TargetFormat(path.suffix) == ext:
         raise typer.BadParameter("The image already in target format.")
 

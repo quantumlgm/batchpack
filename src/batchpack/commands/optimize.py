@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -7,39 +6,23 @@ from batchpack.core.optimize import slim_directory, slim_image
 from batchpack.display import console, print_saved
 from batchpack.exceptions import ImageSkippedError
 from batchpack.helpers import collect_paths
-from batchpack.types import OptimizePreset
+from batchpack.types import (
+    ForceParam,
+    OptimizePreset,
+    OutputDirParam,
+    PathParam,
+    RecursiveParam,
+)
 
 
 def optimize_command(
-    path: Annotated[
-        Path,
-        typer.Argument(
-            file_okay=True,
-            dir_okay=True,
-            exists=True,
-            readable=True,
-            help="Path to the file or directory",
-        ),
-    ],
+    path: PathParam,
+    force: ForceParam = False,
+    recursive: RecursiveParam = False,
+    output_dir: OutputDirParam = None,
     preset: Annotated[
         OptimizePreset, typer.Argument(help="Compression preset")
     ] = OptimizePreset.HARD,
-    force: Annotated[
-        bool, typer.Option("--force", "-f", help="Overwrite existing files.")
-    ] = False,
-    output_dir: Annotated[
-        Path | None,
-        typer.Option(
-            "--output",
-            "-o",
-            help="Specify the output folder.",
-            file_okay=False,
-            dir_okay=True,
-        ),
-    ] = None,
-    recursive: Annotated[
-        bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
-    ] = False,
 ):
 
     if path.is_file():

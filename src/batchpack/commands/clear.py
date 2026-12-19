@@ -1,4 +1,3 @@
-from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -7,19 +6,14 @@ from batchpack.core.clear import clear_directory, clear_image
 from batchpack.display import console, print_saved
 from batchpack.exceptions import ImageSkippedError
 from batchpack.helpers import collect_paths
+from batchpack.types import ForceParam, OutputDirParam, PathParam, RecursiveParam
 
 
 def clear_command(
-    path: Annotated[
-        Path,
-        typer.Argument(
-            file_okay=True,
-            dir_okay=True,
-            exists=True,
-            readable=True,
-            help="Path to the file",
-        ),
-    ],
+    path: PathParam,
+    force: ForceParam = False,
+    recursive: RecursiveParam = False,
+    output_dir: OutputDirParam = None,
     keep_geo: Annotated[
         bool, typer.Option("--geo", help="Keep GPS location data.")
     ] = False,
@@ -28,16 +22,6 @@ def clear_command(
     ] = False,
     keep_camera: Annotated[
         bool, typer.Option("--camera", help="Keep camera and lens info.")
-    ] = False,
-    force: Annotated[
-        bool, typer.Option("--force", "-f", help="Overwrite existing files.")
-    ] = False,
-    output_dir: Annotated[
-        Path | None,
-        typer.Option("--output", "-o", file_okay=False, dir_okay=True),
-    ] = None,
-    recursive: Annotated[
-        bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
     ] = False,
 ):
     if path.is_file():
