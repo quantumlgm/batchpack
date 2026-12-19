@@ -5,7 +5,7 @@ import typer
 from batchpack.core.clear import clear_directory, clear_image
 from batchpack.display import console, print_saved
 from batchpack.exceptions import ImageSkippedError
-from batchpack.helpers import collect_paths
+from batchpack.helpers import collect_paths, validate_input_path
 from batchpack.types import ForceParam, OutputDirParam, PathParam, RecursiveParam
 
 
@@ -23,12 +23,9 @@ def clear_command(
     keep_camera: Annotated[
         bool, typer.Option("--camera", help="Keep camera and lens info.")
     ] = False,
-):
+) -> None:
     if path.is_file():
-        if recursive:
-            raise typer.BadParameter("--recursive can only be used with a directory.")
-        if not force and path.stem.endswith("_cleared"):
-            raise typer.BadParameter("The image is already compressed.")
+        validate_input_path(path=path, force=force, recursive=recursive)
 
         try:
             result_path = clear_image(

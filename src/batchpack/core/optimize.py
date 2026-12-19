@@ -10,7 +10,7 @@ from batchpack.helpers import resolve_output_path
 from batchpack.types import OptimizePreset, SupportedExtension
 
 
-def slim_image(
+def optimize_image(
     path: Path,
     preset: OptimizePreset = OptimizePreset.HARD,
     force: bool = False,
@@ -127,7 +127,7 @@ def slim_image(
         raise ImageSkippedError(message="The new image is larger than the original.")
 
 
-def slim_directory(
+def optimize_directory(
     files: list[Path],
     preset: OptimizePreset,
     force: bool = False,
@@ -154,7 +154,7 @@ def slim_directory(
         saved_paths: list[Path] = []
         tasks = [
             executor.submit(
-                slim_image,
+                optimize_image,
                 path=path,
                 preset=preset,
                 force=force,

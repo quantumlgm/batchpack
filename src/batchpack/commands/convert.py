@@ -5,13 +5,12 @@ import typer
 from batchpack.core.convert import convert_directory, convert_image
 from batchpack.display import console, print_saved
 from batchpack.exceptions import ImageSkippedError
-from batchpack.helpers import collect_paths
+from batchpack.helpers import collect_paths, validate_input_path
 from batchpack.types import (
     ForceParam,
     OutputDirParam,
     PathParam,
     RecursiveParam,
-    SupportedExtension,
     TargetFormat,
 )
 
@@ -23,12 +22,9 @@ def convert_command(
     recursive: RecursiveParam = False,
     output_dir: OutputDirParam = None,
 ) -> None:
-    if path.suffix.lower() in SupportedExtension and TargetFormat(path.suffix) == ext:
-        raise typer.BadParameter("The image already in target format.")
 
     if path.is_file():
-        if recursive:
-            raise typer.BadParameter("--recursive can only be used with a directory.")
+        validate_input_path(path=path, force=force, recursive=recursive)
 
         try:
             result_path = convert_image(

@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import typer
+
 from batchpack.exceptions import EmptyDirectoryError, ImageSkippedError
 from batchpack.types import OptimizePreset, SupportedExtension, TargetFormat
 
@@ -52,3 +54,26 @@ def resolve_output_path(
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     return output_path
+
+
+def validate_input_path(
+    path: Path,
+    mode: Modes | None = None,
+    force: bool = False,
+    recursive: bool = False,
+) -> None:
+    if recursive:
+        raise typer.BadParameter("--recursive can only be used with a directory.")
+
+    if isinstance(mode, TargetFormat):
+        if (
+            path.suffix.lower() in SupportedExtension
+            and TargetFormat(path.suffix) == mode
+        ):
+            raise typer.BadParameter("The image is already in target format.")
+
+    elif not force:
+        if isinstance(mode, OptimizePreset) and path.stem.endswith(f"_{mode}"):
+            raise typer.BadParameter("The image is already compressed.")
+        if mode is None and path.stem.endswith("_cleared"):
+            raise typer.BadParameter("The image metadata is already cleared.")
