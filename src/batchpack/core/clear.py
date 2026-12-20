@@ -1,11 +1,13 @@
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from PIL import ExifTags, Image, ImageOps
 
 from batchpack.core.checks import image_check
-from batchpack.exceptions import ImageSkippedError
+from batchpack.exceptions import BatchpackError, ImageSkippedError
 from batchpack.helpers import resolve_output_path
+from batchpack.types import FolderResult, ImageResult, ImageStatus
 
 
 def clear_image(
@@ -16,12 +18,21 @@ def clear_image(
     keep_geo: bool = False,
     keep_date: bool = False,
     keep_camera: bool = False,
-) -> Path:
-    image_check(path=path)
+) -> ImageResult:
+    try:
+        image_check(path=path)
+    except (BatchpackError, OSError) as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
     if output_path is None:
-        output_path = resolve_output_path(path=path, output_dir=output_dir, force=force)
+        try:
+            output_path = resolve_output_path(
+                path=path, output_dir=output_dir, force=force
+            )
+        except ImageSkippedError:
+            return ImageResult(path=path, status=ImageStatus.SKIPPED)
 
+    bytes_before = path.stat().st_size
     with Image.open(path) as image:
         save_format = image.format or path.suffix.lstrip(".").upper()
         image = ImageOps.exif_transpose(image)
@@ -73,22 +84,31 @@ def clear_image(
                 save_params["exif"] = clean_exif.tobytes()
 
         image.save(output_path, format=save_format, **save_params)
+        bytes_after = output_path.stat().st_size
 
-    return output_path
+    return ImageResult(
+        path=path,
+        output=output_path,
+        status=ImageStatus.SUCCESS,
+        bytes_before=bytes_before,
+        bytes_after=bytes_after,
+    )
 
 
 def clear_directory(
-    files: list[Path],
+    paths: list[Path],
     force: bool = False,
     output_dir: Path | None = None,
     keep_geo: bool = False,
     keep_date: bool = False,
     keep_camera: bool = False,
-):
+    on_progress: Callable[[ImageResult], None] | None = None,
+) -> FolderResult:
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
+    results: list[ImageResult] = []
 
-    for path in files:
+    for path in paths:
         try:
             output_path = resolve_output_path(
                 path=path,
@@ -99,10 +119,14 @@ def clear_directory(
             reserved.add(output_path)
             planned.append((path, output_path))
         except ImageSkippedError:
-            continue
+            result = ImageResult(
+                path=path, status=ImageStatus.SKIPPED, details="Removed: EXIF, GPS, XMP"
+            )
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
 
     with ProcessPoolExecutor() as executor:
-        saved_paths: list[Path] = []
         tasks = [
             executor.submit(
                 clear_image,
@@ -116,9 +140,11 @@ def clear_directory(
             for path, output_path in planned
         ]
         for task in as_completed(tasks):
-            try:
-                saved_paths.append(task.result())
-            except ImageSkippedError:
-                continue
+            result = task.result()
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
 
-        return saved_paths
+    return FolderResult(
+        action_label="Cleared", results=results, details="Removed: EXIF, GPS, XMP"
+    )

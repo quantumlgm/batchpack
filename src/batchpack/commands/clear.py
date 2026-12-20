@@ -3,10 +3,15 @@ from typing import Annotated
 import typer
 
 from batchpack.core.clear import clear_directory, clear_image
-from batchpack.display import console, print_saved
-from batchpack.exceptions import ImageSkippedError
+from batchpack.display import print_result, track_progress
 from batchpack.helpers import collect_paths, validate_input_path
-from batchpack.types import ForceParam, OutputDirParam, PathParam, RecursiveParam
+from batchpack.types import (
+    ForceParam,
+    ImageStatus,
+    OutputDirParam,
+    PathParam,
+    RecursiveParam,
+)
 
 
 def clear_command(
@@ -26,31 +31,30 @@ def clear_command(
 ) -> None:
     if path.is_file():
         validate_input_path(path=path, force=force, recursive=recursive)
+        result = clear_image(
+            path=path,
+            output_dir=output_dir,
+            force=force,
+            keep_geo=keep_geo,
+            keep_date=keep_date,
+            keep_camera=keep_camera,
+        )
+        print_result(result, action_label="Cleared")
+        if result.status is ImageStatus.ERROR:
+            raise typer.Exit(code=1)
 
-        try:
-            result_path = clear_image(
-                path=path,
+    elif path.is_dir():
+        paths = collect_paths(path=path, recursive=recursive)
+        with track_progress(total=len(paths)) as on_progress:
+            result = clear_directory(
+                paths=paths,
                 output_dir=output_dir,
                 force=force,
                 keep_geo=keep_geo,
                 keep_date=keep_date,
                 keep_camera=keep_camera,
+                on_progress=on_progress,
             )
-        except ImageSkippedError:
-            console.print(
-                f"[yellow]Skipped:[/yellow] [cyan]{path.with_stem(f'{path.stem}_cleared').resolve()}[/cyan]"
-            )
-            raise typer.Exit(code=0) from None
-        print_saved(result_path)
-
-    elif path.is_dir():
-        files = collect_paths(path=path, recursive=recursive)
-        results = clear_directory(
-            files=files,
-            output_dir=output_dir,
-            keep_geo=keep_geo,
-            keep_date=keep_date,
-            keep_camera=keep_camera,
-        )
-        for r in results:
-            print_saved(r)
+        if result.error_count > 0:
+            raise typer.Exit(code=1)
+        print_result(result)

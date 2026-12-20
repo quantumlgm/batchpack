@@ -41,13 +41,13 @@ def optimize_command(
     elif path.is_dir():
         paths = collect_paths(path=path, recursive=recursive)
         with track_progress(total=len(paths)) as on_progress:
-            report = optimize_directory(
+            result = optimize_directory(
                 paths=paths,
                 output_dir=output_dir,
                 preset=preset,
                 force=force,
                 on_progress=on_progress,
             )
-        print_result(report)
-        if report.error_count > 0:
+        print_result(result)
+        if result.error_count > 0:
             raise typer.Exit(code=1)

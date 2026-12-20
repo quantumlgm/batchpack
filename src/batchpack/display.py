@@ -77,6 +77,9 @@ def print_result(
         )
         if result.total_before > 0:
             console.print(_format_diff_line(result.total_before, result.total_after))
+        if result.details:
+            console.print(f"[dim]{result.details}[/dim]")
+
         return
 
     if result.status is ImageStatus.SKIPPED:

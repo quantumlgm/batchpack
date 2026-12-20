@@ -26,7 +26,7 @@ def optimize_image(
 ) -> ImageResult:
     try:
         image_check(path=path)
-    except BatchpackError as err:
+    except (BatchpackError, OSError) as err:
         return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
     params: dict = {}

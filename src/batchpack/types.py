@@ -96,12 +96,14 @@ class ImageResult:
     bytes_before: int = 0
     bytes_after: int = 0
     error: str | None = None
+    details: str | None = None
 
 
 @dataclass(slots=True)
 class FolderResult:
     action_label: str
     results: list[ImageResult] = field(default_factory=list)
+    details: str | None = None
 
     @property
     def success_count(self) -> int:
