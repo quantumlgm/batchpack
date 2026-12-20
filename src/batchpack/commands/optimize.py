@@ -3,11 +3,11 @@ from typing import Annotated
 import typer
 
 from batchpack.core.optimize import optimize_directory, optimize_image
-from batchpack.display import console, print_saved
-from batchpack.exceptions import ImageSkippedError
+from batchpack.display import print_result, track_progress
 from batchpack.helpers import collect_paths, validate_input_path
 from batchpack.types import (
     ForceParam,
+    ImageStatus,
     OptimizePreset,
     OutputDirParam,
     PathParam,
@@ -31,22 +31,23 @@ def optimize_command(
             force=force,
             recursive=recursive,
         )
-
-        try:
-            result_path = optimize_image(
-                path=path, preset=preset, force=force, output_dir=output_dir
-            )
-        except ImageSkippedError:
-            console.print(
-                f"[yellow]Skipped:[/yellow] [cyan]{path.with_stem(f'{path.stem}_{preset}').resolve()}[/cyan]"
-            )
-            raise typer.Exit(code=0) from None
-        print_saved(result_path)
+        result = optimize_image(
+            path=path, preset=preset, force=force, output_dir=output_dir
+        )
+        print_result(result, action_label="Optimized")
+        if result.status is ImageStatus.ERROR:
+            raise typer.Exit(code=1)
 
     elif path.is_dir():
-        files = collect_paths(path=path, recursive=recursive)
-        results = optimize_directory(
-            files=files, output_dir=output_dir, preset=preset, force=force
-        )
-        for r in results:
-            print_saved(r)
+        paths = collect_paths(path=path, recursive=recursive)
+        with track_progress(total=len(paths)) as on_progress:
+            report = optimize_directory(
+                paths=paths,
+                output_dir=output_dir,
+                preset=preset,
+                force=force,
+                on_progress=on_progress,
+            )
+        print_result(report)
+        if report.error_count > 0:
+            raise typer.Exit(code=1)

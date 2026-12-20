@@ -1,13 +1,20 @@
 import io
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from PIL import Image
 
 from batchpack.core.checks import image_check
-from batchpack.exceptions import ImageSkippedError
+from batchpack.exceptions import BatchpackError, ImageSkippedError
 from batchpack.helpers import resolve_output_path
-from batchpack.types import OptimizePreset, SupportedExtension
+from batchpack.types import (
+    FolderResult,
+    ImageResult,
+    ImageStatus,
+    OptimizePreset,
+    SupportedExtension,
+)
 
 
 def optimize_image(
@@ -16,16 +23,22 @@ def optimize_image(
     force: bool = False,
     output_dir: Path | None = None,
     output_path: Path | None = None,
-) -> Path:
-    image_check(path=path)
+) -> ImageResult:
+    try:
+        image_check(path=path)
+    except BatchpackError as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
     params: dict = {}
     ext = path.suffix.lower()
 
     if output_path is None:
-        output_path = resolve_output_path(
-            path=path, mode=preset, force=force, output_dir=output_dir
-        )
+        try:
+            output_path = resolve_output_path(
+                path=path, mode=preset, force=force, output_dir=output_dir
+            )
+        except ImageSkippedError:
+            return ImageResult(path=path, status=ImageStatus.SKIPPED)
 
     with Image.open(path) as image:
         if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
@@ -123,20 +136,29 @@ def optimize_image(
         if new_size < original_size:
             output_path.parent.mkdir(parents=True, exist_ok=True)
             output_path.write_bytes(buf.getvalue())
-            return output_path
-        raise ImageSkippedError(message="The new image is larger than the original.")
+
+            return ImageResult(
+                path=path,
+                output=output_path,
+                status=ImageStatus.SUCCESS,
+                bytes_before=original_size,
+                bytes_after=new_size,
+            )
+        return ImageResult(path=path, status=ImageStatus.SKIPPED)
 
 
 def optimize_directory(
-    files: list[Path],
+    paths: list[Path],
     preset: OptimizePreset,
     force: bool = False,
     output_dir: Path | None = None,
-):
+    on_progress: Callable[[ImageResult], None] | None = None,
+) -> FolderResult:
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
+    results: list[ImageResult] = []
 
-    for path in files:
+    for path in paths:
         try:
             output_path = resolve_output_path(
                 path=path,
@@ -148,10 +170,12 @@ def optimize_directory(
             reserved.add(output_path)
             planned.append((path, output_path))
         except ImageSkippedError:
-            continue
+            result = ImageResult(path=path, status=ImageStatus.SKIPPED)
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
 
     with ProcessPoolExecutor() as executor:
-        saved_paths: list[Path] = []
         tasks = [
             executor.submit(
                 optimize_image,
@@ -163,9 +187,9 @@ def optimize_directory(
             for path, output_path in planned
         ]
         for task in as_completed(tasks):
-            try:
-                saved_paths.append(task.result())
-            except ImageSkippedError:
-                continue
+            result = task.result()
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
 
-        return saved_paths
+    return FolderResult(action_label="Optimized", results=results)

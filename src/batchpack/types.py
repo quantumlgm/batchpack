@@ -82,47 +82,47 @@ OutputDirParam = Annotated[
 ]
 
 
-class FileStatus(StrEnum):
+class ImageStatus(StrEnum):
     SUCCESS = "success"
     SKIPPED = "skipped"
     ERROR = "error"
 
 
 @dataclass(frozen=True, slots=True)
-class FileResult:
+class ImageResult:
     path: Path
     output: Path | None = None
-    status: FileStatus = FileStatus.SUCCESS
+    status: ImageStatus = ImageStatus.SUCCESS
     bytes_before: int = 0
     bytes_after: int = 0
     error: str | None = None
 
 
 @dataclass(slots=True)
-class BatchReport:
+class FolderResult:
     action_label: str
-    results: list[FileResult] = field(default_factory=list)
+    results: list[ImageResult] = field(default_factory=list)
 
     @property
     def success_count(self) -> int:
-        return sum(1 for r in self.results if r.status is FileStatus.SUCCESS)
+        return sum(1 for r in self.results if r.status is ImageStatus.SUCCESS)
 
     @property
     def skipped_count(self) -> int:
-        return sum(1 for r in self.results if r.status is FileStatus.SKIPPED)
+        return sum(1 for r in self.results if r.status is ImageStatus.SKIPPED)
 
     @property
     def error_count(self) -> int:
-        return sum(1 for r in self.results if r.status is FileStatus.ERROR)
+        return sum(1 for r in self.results if r.status is ImageStatus.ERROR)
 
     @property
     def total_before(self) -> int:
         return sum(
-            r.bytes_before for r in self.results if r.status is FileStatus.SUCCESS
+            r.bytes_before for r in self.results if r.status is ImageStatus.SUCCESS
         )
 
     @property
     def total_after(self) -> int:
         return sum(
-            r.bytes_after for r in self.results if r.status is FileStatus.SUCCESS
+            r.bytes_after for r in self.results if r.status is ImageStatus.SUCCESS
         )
