@@ -14,6 +14,8 @@ app = typer.Typer(
     context_settings={
         "help_option_names": ["--help", "-h"],
     },
+    rich_markup_mode=None,
+    pretty_exceptions_enable=False,
 )
 
 

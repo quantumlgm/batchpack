@@ -119,9 +119,7 @@ def clear_directory(
             reserved.add(output_path)
             planned.append((path, output_path))
         except ImageSkippedError:
-            result = ImageResult(
-                path=path, status=ImageStatus.SKIPPED, details="Removed: EXIF, GPS, XMP"
-            )
+            result = ImageResult(path=path, status=ImageStatus.SKIPPED)
             results.append(result)
             if on_progress is not None:
                 on_progress(result)
