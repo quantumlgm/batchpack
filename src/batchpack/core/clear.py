@@ -29,8 +29,12 @@ def clear_image(
             output_path = resolve_output_path(
                 path=path, output_dir=output_dir, force=force
             )
-        except ImageSkippedError:
-            return ImageResult(path=path, status=ImageStatus.SKIPPED)
+        except ImageSkippedError as err:
+            return ImageResult(
+                path=path,
+                status=ImageStatus.SKIPPED,
+                details=str(err) or None,
+            )
 
     bytes_before = path.stat().st_size
     with Image.open(path) as image:
@@ -118,8 +122,12 @@ def clear_directory(
             )
             reserved.add(output_path)
             planned.append((path, output_path))
-        except ImageSkippedError:
-            result = ImageResult(path=path, status=ImageStatus.SKIPPED)
+        except ImageSkippedError as err:
+            result = ImageResult(
+                path=path,
+                status=ImageStatus.SKIPPED,
+                details=str(err) or None,
+            )
             results.append(result)
             if on_progress is not None:
                 on_progress(result)

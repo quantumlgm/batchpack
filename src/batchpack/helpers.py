@@ -35,22 +35,24 @@ def resolve_output_path(
 
     if isinstance(mode, TargetFormat):
         if TargetFormat(path.suffix) == mode:
-            raise ImageSkippedError()
+            raise ImageSkippedError(f"already in {mode.upper()} format")
         output_path = (base_dir / path.name).with_suffix(f".{mode}")
     elif isinstance(mode, OptimizePreset):
         if not force and path.stem.endswith(f"_{mode}"):
-            raise ImageSkippedError()
+            raise ImageSkippedError(f"already optimized with '{mode}' preset")
         output_path = (base_dir / path.name).with_stem(f"{path.stem}_{mode}")
     else:
         if not force and path.stem.endswith("_cleared"):
-            raise ImageSkippedError()
+            raise ImageSkippedError("metadata already cleared")
         output_path = (base_dir / path.name).with_stem(f"{path.stem}_cleared")
 
     if reserved is not None and output_path in reserved:
-        raise ImageSkippedError()
+        raise ImageSkippedError("output path conflict in batch")
 
     if output_path.exists() and not force:
-        raise ImageSkippedError()
+        raise ImageSkippedError(
+            f"'{output_path.name}' already exists (use --force to overwrite)"
+        )
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     return output_path

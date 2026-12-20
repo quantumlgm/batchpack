@@ -37,8 +37,12 @@ def optimize_image(
             output_path = resolve_output_path(
                 path=path, mode=preset, force=force, output_dir=output_dir
             )
-        except ImageSkippedError:
-            return ImageResult(path=path, status=ImageStatus.SKIPPED)
+        except ImageSkippedError as err:
+            return ImageResult(
+                path=path,
+                status=ImageStatus.SKIPPED,
+                details=str(err),
+            )
 
     with Image.open(path) as image:
         if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
@@ -144,7 +148,11 @@ def optimize_image(
                 bytes_before=original_size,
                 bytes_after=new_size,
             )
-        return ImageResult(path=path, status=ImageStatus.SKIPPED)
+        return ImageResult(
+            path=path,
+            status=ImageStatus.SKIPPED,
+            details="compressed size is larger than original",
+        )
 
 
 def optimize_directory(
@@ -169,8 +177,10 @@ def optimize_directory(
             )
             reserved.add(output_path)
             planned.append((path, output_path))
-        except ImageSkippedError:
-            result = ImageResult(path=path, status=ImageStatus.SKIPPED)
+        except ImageSkippedError as err:
+            result = ImageResult(
+                path=path, status=ImageStatus.SKIPPED, details=str(err) or None
+            )
             results.append(result)
             if on_progress is not None:
                 on_progress(result)

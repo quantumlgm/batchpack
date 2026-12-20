@@ -83,7 +83,8 @@ def print_result(
         return
 
     if result.status is ImageStatus.SKIPPED:
-        console.print(f"[yellow]Skipped:[/yellow] {result.path}")
+        reason = f" ({result.details})" if result.details else ""
+        console.print(f"[yellow]Skipped:[/yellow] {result.path}[dim]{reason}[/dim]")
     elif result.status is ImageStatus.ERROR:
         console.print(f"[red]Error:[/red] {result.path} ({result.error})")
     else:
