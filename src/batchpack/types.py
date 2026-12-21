@@ -1,0 +1,160 @@
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+from typing import Annotated
+
+import typer
+
+
+class TargetFormat(StrEnum):
+    JPEG = "jpeg"
+    PNG = "png"
+    WEBP = "webp"
+    AVIF = "avif"
+    ICO = "ico"
+    BMP = "bmp"
+    TIFF = "tiff"
+
+    @classmethod
+    def _missing_(cls, value: object):
+        if not isinstance(value, str):
+            return None
+
+        cleaned = value.lower().lstrip(".")
+        if cleaned == "jpg":
+            return cls.JPEG
+
+        for ext in cls:
+            if ext == cleaned:
+                return ext
+
+        return None
+
+
+class SupportedExtension(StrEnum):
+    JPG = ".jpg"
+    JPEG = ".jpeg"
+    PNG = ".png"
+    WEBP = ".webp"
+    AVIF = ".avif"
+    ICO = ".ico"
+    BMP = ".bmp"
+    TIFF = ".tiff"
+
+
+class OptimizePreset(StrEnum):
+    GENTLY = "gently"
+    HARD = "hard"
+    EXTRA = "extra"
+
+
+PathParam = Annotated[
+    Path,
+    typer.Argument(
+        file_okay=True,
+        dir_okay=True,
+        exists=True,
+        readable=True,
+        help="Path to the file or directory",
+    ),
+]
+
+
+ForceParam = Annotated[
+    bool, typer.Option("--force", "-f", help="Overwrite existing files.")
+]
+
+
+RecursiveParam = Annotated[
+    bool, typer.Option("--recursive", "-r", help="Process directories recursively.")
+]
+
+
+OutputDirParam = Annotated[
+    Path | None,
+    typer.Option(
+        "--output",
+        "-o",
+        help="Specify the output folder.",
+        file_okay=False,
+        dir_okay=True,
+    ),
+]
+
+
+class ImageStatus(StrEnum):
+    SUCCESS = "success"
+    SKIPPED = "skipped"
+    ERROR = "error"
+
+
+@dataclass(frozen=True, slots=True)
+class ImageResult:
+    path: Path
+    output: Path | None = None
+    status: ImageStatus = ImageStatus.SUCCESS
+    bytes_before: int = 0
+    bytes_after: int = 0
+    error: str | None = None
+    details: str | None = None
+
+
+@dataclass(slots=True)
+class FolderResult:
+    action_label: str
+    results: list[ImageResult] = field(default_factory=list)
+    details: str | None = None
+
+    @property
+    def success_count(self) -> int:
+        return sum(1 for r in self.results if r.status is ImageStatus.SUCCESS)
+
+    @property
+    def skipped_count(self) -> int:
+        return sum(1 for r in self.results if r.status is ImageStatus.SKIPPED)
+
+    @property
+    def error_count(self) -> int:
+        return sum(1 for r in self.results if r.status is ImageStatus.ERROR)
+
+    @property
+    def total_before(self) -> int:
+        return sum(
+            r.bytes_before for r in self.results if r.status is ImageStatus.SUCCESS
+        )
+
+    @property
+    def total_after(self) -> int:
+        return sum(
+            r.bytes_after for r in self.results if r.status is ImageStatus.SUCCESS
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ExifSummary:
+    orientation: int | None = None
+    make: str | None = None
+    model: str | None = None
+    software: str | None = None
+    date_taken: str | None = None
+    has_gps: bool = False
+    tags_count: int = 0
+    raw_tags: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class InspectResult:
+    name: str
+    full_path: Path
+    size_bytes: int
+    modified_at: float
+    format: str
+    mode: str
+    width: int
+    height: int
+    aspect_ratio: str | None
+    dpi: tuple[float, float] | None
+    has_icc_profile: bool
+    has_transparency: bool
+    is_progressive: bool
+    exif: ExifSummary

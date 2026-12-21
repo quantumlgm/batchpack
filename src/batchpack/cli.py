@@ -3,8 +3,10 @@ from typing import Annotated
 
 import typer
 
+from batchpack.commands.clear import clear_command
 from batchpack.commands.convert import convert_command
-from batchpack.commands.slim import slim_command
+from batchpack.commands.inspect import inspect_command
+from batchpack.commands.optimize import optimize_command
 from batchpack.display import console
 
 app = typer.Typer(
@@ -12,6 +14,8 @@ app = typer.Typer(
     context_settings={
         "help_option_names": ["--help", "-h"],
     },
+    rich_markup_mode=None,
+    pretty_exceptions_enable=False,
 )
 
 
@@ -37,5 +41,16 @@ def main(
     pass
 
 
-app.command(name="convert")(convert_command)
-app.command(name="slim")(slim_command)
+app.command(
+    name="convert", help="Convert images between formats (JPEG, PNG, WebP, etc.)."
+)(convert_command)
+app.command(
+    name="optimize",
+    help="Compress images to reduce file size with minimal quality loss.",
+)(optimize_command)
+app.command(name="clear", help="Strip EXIF, GPS, and other metadata from images.")(
+    clear_command
+)
+app.command(name="inspect", help="Strip EXIF, GPS, and other metadata from images.")(
+    inspect_command
+)

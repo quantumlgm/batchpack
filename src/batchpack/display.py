@@ -1,17 +1,159 @@
-from pathlib import Path
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import datetime
 
 from rich.console import Console
-from rich.panel import Panel
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    TextColumn,
+    TimeElapsedColumn,
+)
+from rich.theme import Theme
 
-console = Console()
-err_console = Console(stderr=True)
+from batchpack.types import FolderResult, ImageResult, ImageStatus, InspectResult
+
+theme = Theme(
+    {
+        "brand": "bold cyan",
+        "success": "green",
+        "warning": "yellow",
+        "error": "bold red",
+        "muted": "dim",
+        "value": "white",
+    }
+)
+
+console = Console(theme=theme, highlight=False)
+err_console = Console(stderr=True, theme=theme, highlight=False)
 
 
-def print_saved(path: Path) -> None:
-    console.print(
-        Panel.fit(
-            f"[bold green]✔[/bold green] File saved: [cyan]{path.resolve()}[/cyan]",
-            border_style="green",
-            title="Batchpack",
-        )
+def _format_size(num_bytes: int) -> str:
+    sign = "-" if num_bytes < 0 else ""
+    value = abs(num_bytes)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if value < 1024 or unit == "GiB":
+            if unit == "B":
+                return f"{sign}{int(value)} B"
+            return f"{sign}{value:.1f} {unit}"
+        value /= 1024
+    return f"{num_bytes} B"
+
+
+def _format_diff_line(bytes_before: int, bytes_after: int) -> str:
+    diff = bytes_after - bytes_before
+    pct = (diff / bytes_before) * 100
+    style = "success" if diff <= 0 else "warning"
+    sign = "+" if diff > 0 else ""
+    return (
+        f"[value]{_format_size(bytes_before)}[/value] [muted]->[/muted] "
+        f"[value]{_format_size(bytes_after)}[/value] "
+        f"[[{style}]{sign}{_format_size(diff)} | {pct:+.2f}%[/{style}]]"
     )
+
+
+@contextmanager
+def track_progress(total: int) -> Iterator[Callable[[ImageResult], None]]:
+    progress = Progress(
+        TextColumn("[muted][[/muted]"),
+        TimeElapsedColumn(),
+        TextColumn("[muted]] [[/muted]"),
+        BarColumn(
+            bar_width=40,
+            complete_style="cyan",
+            finished_style="success",
+            pulse_style="brand",
+        ),
+        TextColumn("[muted]][/muted]"),
+        MofNCompleteColumn(),
+        console=console,
+    )
+    with progress:
+        task_id = progress.add_task("processing", total=total)
+
+        def advance(_: ImageResult) -> None:
+            progress.advance(task_id)
+
+        yield advance
+
+
+def print_result(
+    result: ImageResult | FolderResult, action_label: str = "Processed"
+) -> None:
+    if isinstance(result, FolderResult):
+        total = len(result.results)
+        console.print(
+            f"[value]{result.action_label} {total} files[/value] "
+            f"([success]{result.success_count} success[/success], "
+            f"[warning]{result.skipped_count} skipped[/warning], "
+            f"[error]{result.error_count} errors[/error])"
+        )
+        if result.total_before > 0:
+            console.print(_format_diff_line(result.total_before, result.total_after))
+        if result.details:
+            console.print(f"[muted]{result.details}[/muted]")
+        return
+
+    if result.status is ImageStatus.SKIPPED:
+        reason = f" ({result.details})" if result.details else ""
+        console.print(
+            f"[warning]Skipped:[/warning] [value]{result.path}[/value][muted]{reason}[/muted]"
+        )
+    elif result.status is ImageStatus.ERROR:
+        err_console.print(
+            f"[error]Error:[/error] [value]{result.path}[/value] [muted]({result.error})[/muted]"
+        )
+    else:
+        console.print(
+            f"[success]{action_label}:[/success] [value]{result.output}[/value]"
+        )
+        if result.bytes_before > 0:
+            console.print(_format_diff_line(result.bytes_before, result.bytes_after))
+        if result.details:
+            console.print(f"[muted]{result.details}[/muted]")
+
+
+def print_inspect(show_exif: bool, info: InspectResult) -> None:
+    modified = datetime.fromtimestamp(info.modified_at).strftime("%Y-%m-%d %H:%M:%S")
+    megapixels = (info.width * info.height) / 1_000_000
+
+    console.print(f"[brand]{info.name}[/brand] [muted]({info.full_path})[/muted]")
+    console.print(
+        f"  [muted]Format:[/muted] [value]{info.format}[/value] [muted]({info.mode})[/muted]  "
+        f"[muted]Size:[/muted] [value]{_format_size(info.size_bytes)}[/value]  "
+        f"[muted]Modified:[/muted] [value]{modified}[/value]"
+    )
+    console.print(
+        f"  [muted]Dimensions:[/muted] [value]{info.width}x{info.height}[/value] "
+        f"[muted]({megapixels:.2f} MP, {info.aspect_ratio or 'N/A'})[/muted]"
+    )
+
+    flags = []
+    if info.has_transparency:
+        flags.append("Transparency")
+    if info.has_icc_profile:
+        flags.append("ICC Profile")
+    if info.is_progressive:
+        flags.append("Progressive")
+    if info.dpi:
+        flags.append(f"DPI {int(info.dpi[0])}x{int(info.dpi[1])}")
+
+    features_str = ", ".join(flags) if flags else "None"
+    console.print(f"  [muted]Features:[/muted] [value]{features_str}[/value]")
+
+    exif = info.exif
+    gps_badge = "[warning]Yes[/warning]" if exif.has_gps else "[success]No[/success]"
+    camera = " ".join(filter(None, (exif.make, exif.model))) or "Unknown"
+    console.print(
+        f"  [muted]Metadata:[/muted] [value]{exif.tags_count} tags[/value] [muted]|[/muted] "
+        f"[muted]GPS:[/muted] {gps_badge} [muted]|[/muted] "
+        f"[muted]Camera:[/muted] [value]{camera}[/value] [muted]|[/muted] "
+        f"[muted]Date:[/muted] [value]{exif.date_taken or 'N/A'}[/value]"
+    )
+    if show_exif and exif.raw_tags:
+        console.print("  [muted]EXIF Tags:[/muted]")
+        for key, value in exif.raw_tags.items():
+            console.print(f"    [muted]{key}:[/muted] [value]{value}[/value]")
+    else:
+        console.print("  [muted]EXIF Tags:[/muted] [value]None[/value]")

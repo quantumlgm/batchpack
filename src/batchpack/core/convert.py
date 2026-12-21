@@ -1,14 +1,16 @@
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
 from batchpack.core.checks import image_check
-from batchpack.core.exceptions import (    
+from batchpack.exceptions import (
+    BatchpackError,
     ImageSkippedError,
 )
-from batchpack.core.helpers import resolve_output_path
-from batchpack.core.types import TargetFormat
+from batchpack.helpers import resolve_output_path
+from batchpack.types import FolderResult, ImageResult, ImageStatus, TargetFormat
 
 
 def convert_image(
@@ -17,14 +19,25 @@ def convert_image(
     force: bool = False,
     output_dir: Path | None = None,
     output_path: Path | None = None,
-) -> Path:
-    image_check(path)
+) -> ImageResult:
+    try:
+        image_check(path=path)
+    except (BatchpackError, OSError) as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
     if output_path is None:
-        output_path = resolve_output_path(path, target_format, output_dir, force)
+        try:
+            output_path = resolve_output_path(
+                path=path, mode=target_format, output_dir=output_dir, force=force
+            )
+        except ImageSkippedError as err:
+            return ImageResult(
+                path=path,
+                status=ImageStatus.SKIPPED,
+                details=str(err),
+            )
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
-
+    bytes_before = path.stat().st_size
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
 
@@ -33,11 +46,20 @@ def convert_image(
             "LA",
             "P",
         ):
-            background = Image.new("RGB", image.size, (255, 255, 255))
             image = image.convert("RGBA")
+
+            background = Image.new("RGB", image.size, (255, 255, 255))
             background.paste(image, mask=image.split()[-1])
             background.save(output_path, format=target_format.upper())
-            return output_path
+
+            bytes_after = output_path.stat().st_size
+            return ImageResult(
+                status=ImageStatus.SUCCESS,
+                output=output_path,
+                path=path,
+                bytes_before=bytes_before,
+                bytes_after=bytes_after,
+            )
 
         if target_format == TargetFormat.ICO:
             image.thumbnail((256, 256))
@@ -45,19 +67,29 @@ def convert_image(
             image = image.convert("RGB")
 
         image.save(output_path, format=target_format.upper())
-        return output_path
-    
+        bytes_after = output_path.stat().st_size
+
+    return ImageResult(
+        status=ImageStatus.SUCCESS,
+        output=output_path,
+        path=path,
+        bytes_before=bytes_before,
+        bytes_after=bytes_after,
+    )
+
 
 def convert_directory(
-    files: list[Path],
+    paths: list[Path],
     target_format: TargetFormat,
     force: bool = False,
     output_dir: Path | None = None,
-) -> list[Path]:
+    on_progress: Callable[[ImageResult], None] | None = None,
+) -> FolderResult:
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
+    results: list[ImageResult] = []
 
-    for path in files:
+    for path in paths:
         try:
             output_path = resolve_output_path(
                 path=path,
@@ -68,8 +100,13 @@ def convert_directory(
             )
             reserved.add(output_path)
             planned.append((path, output_path))
-        except ImageSkippedError:
-            continue
+        except ImageSkippedError as err:
+            result = ImageResult(
+                path=path, status=ImageStatus.SKIPPED, details=str(err) or None
+            )
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
 
     with ProcessPoolExecutor() as executor:
         tasks = [
@@ -82,4 +119,14 @@ def convert_directory(
             )
             for path, output_path in planned
         ]
-        return [task.result() for task in as_completed(tasks)]
+        for task in as_completed(tasks):
+            result = task.result()
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
+
+    return FolderResult(
+        action_label="Converted",
+        results=results,
+        details=f"Target format: {target_format.upper()}",
+    )

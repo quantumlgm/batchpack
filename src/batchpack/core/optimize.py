@@ -1,0 +1,205 @@
+import io
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+from PIL import Image
+
+from batchpack.core.checks import image_check
+from batchpack.exceptions import BatchpackError, ImageSkippedError
+from batchpack.helpers import resolve_output_path
+from batchpack.types import (
+    FolderResult,
+    ImageResult,
+    ImageStatus,
+    OptimizePreset,
+    SupportedExtension,
+)
+
+
+def optimize_image(
+    path: Path,
+    preset: OptimizePreset = OptimizePreset.HARD,
+    force: bool = False,
+    output_dir: Path | None = None,
+    output_path: Path | None = None,
+) -> ImageResult:
+    try:
+        image_check(path=path)
+    except (BatchpackError, OSError) as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
+
+    params: dict = {}
+    ext = path.suffix.lower()
+
+    if output_path is None:
+        try:
+            output_path = resolve_output_path(
+                path=path, mode=preset, force=force, output_dir=output_dir
+            )
+        except ImageSkippedError as err:
+            return ImageResult(
+                path=path,
+                status=ImageStatus.SKIPPED,
+                details=str(err),
+            )
+
+    with Image.open(path) as image:
+        if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
+            params: dict = {"optimize": True, "progressive": True}
+
+            if preset == OptimizePreset.GENTLY:
+                params.update({"quality": 80, "subsampling": 0})
+                if exif := image.info.get("exif"):
+                    params["exif"] = exif
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+            elif preset == OptimizePreset.HARD:
+                params.update({"quality": 75, "subsampling": 1})
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+            elif preset == OptimizePreset.EXTRA:
+                params.update({"quality": 60, "subsampling": 2})
+
+        elif ext == SupportedExtension.PNG:
+            if preset == OptimizePreset.GENTLY:
+                params["compress_level"] = 5
+            elif preset == OptimizePreset.HARD:
+                params["compress_level"] = 7
+            elif preset == OptimizePreset.EXTRA:
+                if image.mode != "P":
+                    image = image.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+                params.update({"compress_level": 9, "optimize": True})
+
+        elif ext == SupportedExtension.WEBP:
+            if preset == OptimizePreset.GENTLY:
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+                if exif := image.info.get("exif"):
+                    params["exif"] = exif
+                params.update({"quality": 80, "method": 4, "lossless": True})
+            elif preset == OptimizePreset.HARD:
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+                params.update({"quality": 75, "method": 5, "lossless": False})
+            elif preset == OptimizePreset.EXTRA:
+                params.update(
+                    {"quality": 60, "method": 6, "lossless": False, "alpha_quality": 80}
+                )
+
+        elif ext == SupportedExtension.AVIF:
+            if preset == OptimizePreset.GENTLY:
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+                if exif := image.info.get("exif"):
+                    params["exif"] = exif
+                params.update({"quality": 80, "speed": 4, "subsampling": "4:4:4"})
+            elif preset == OptimizePreset.HARD:
+                if icc := image.info.get("icc_profile"):
+                    params["icc_profile"] = icc
+                params.update({"quality": 65, "speed": 3, "subsampling": "4:2:2"})
+            elif preset == OptimizePreset.EXTRA:
+                params.update({"quality": 50, "speed": 2, "subsampling": "4:2:0"})
+
+        elif ext == SupportedExtension.TIFF:
+            if preset == OptimizePreset.GENTLY:
+                params["compression"] = "tiff_lzw"
+            elif preset == OptimizePreset.HARD:
+                params["compression"] = "tiff_adobe_deflate"
+            elif preset == OptimizePreset.EXTRA:
+                if image.mode not in ("RGB", "L"):
+                    image = image.convert("RGB")
+                params["compression"] = "jpeg"
+
+        elif ext == SupportedExtension.BMP:
+            if preset == OptimizePreset.GENTLY:
+                image = image.quantize(colors=256)
+            elif preset == OptimizePreset.HARD:
+                image = image.quantize(colors=128)
+            elif preset == OptimizePreset.EXTRA:
+                image = image.quantize(colors=32)
+
+        elif ext == SupportedExtension.ICO:
+            if preset == OptimizePreset.GENTLY:
+                pass
+            elif preset == OptimizePreset.HARD:
+                if image.mode != "P":
+                    image = image.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+            elif preset == OptimizePreset.EXTRA:
+                if image.mode != "P":
+                    image = image.quantize(colors=64, method=Image.Quantize.FASTOCTREE)
+                params["sizes"] = [(128, 128), (64, 64), (32, 32), (16, 16)]
+
+        buf = io.BytesIO()
+        save_format = image.format or ext.lstrip(".").upper()
+        image.save(buf, format=save_format, **params)
+
+        original_size = path.stat().st_size
+        new_size = buf.tell()
+
+        if new_size < original_size:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.write_bytes(buf.getvalue())
+
+            return ImageResult(
+                path=path,
+                output=output_path,
+                status=ImageStatus.SUCCESS,
+                bytes_before=original_size,
+                bytes_after=new_size,
+            )
+        return ImageResult(
+            path=path,
+            status=ImageStatus.SKIPPED,
+            details="compressed size is larger than original",
+        )
+
+
+def optimize_directory(
+    paths: list[Path],
+    preset: OptimizePreset,
+    force: bool = False,
+    output_dir: Path | None = None,
+    on_progress: Callable[[ImageResult], None] | None = None,
+) -> FolderResult:
+    reserved: set[Path] = set()
+    planned: list[tuple[Path, Path]] = []
+    results: list[ImageResult] = []
+
+    for path in paths:
+        try:
+            output_path = resolve_output_path(
+                path=path,
+                mode=preset,
+                force=force,
+                reserved=reserved,
+                output_dir=output_dir,
+            )
+            reserved.add(output_path)
+            planned.append((path, output_path))
+        except ImageSkippedError as err:
+            result = ImageResult(
+                path=path, status=ImageStatus.SKIPPED, details=str(err) or None
+            )
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
+
+    with ProcessPoolExecutor() as executor:
+        tasks = [
+            executor.submit(
+                optimize_image,
+                path=path,
+                preset=preset,
+                force=force,
+                output_path=output_path,
+            )
+            for path, output_path in planned
+        ]
+        for task in as_completed(tasks):
+            result = task.result()
+            results.append(result)
+            if on_progress is not None:
+                on_progress(result)
+
+    return FolderResult(action_label="Optimized", results=results)
