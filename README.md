@@ -1,3 +1,5 @@
+<img src="assets/logo.png" alt="batchpack logo" width="128" />
+
 # batchpack
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/quantumlgm/batchpack/blob/main/LICENSE)
 [![MVP Status](https://img.shields.io/badge/status-in%20development-orange)](https://github.com/quantumlgm/batchpack/tree/feat/mvp-core)
@@ -41,7 +43,7 @@ bp convert ./images webp --recursive
 Optimize images using built-in compression presets (`gently`, `hard`, `extra`):
 
 ```bash
-bp optimize ./images --preset hard
+bp optimize ./images
 ```
 
 Run `bp --help` or `bp <command> --help` to see all available arguments and flags in your terminal.
