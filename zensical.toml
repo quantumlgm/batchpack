@@ -31,12 +31,12 @@ favicon = "assets/logo.png"
 
 [[project.extra.alternate]]
 name = "English"
-link = "/"
+link = "/batchpack/"
 lang = "en"
 
 [[project.extra.alternate]]
 name = "Русский"
-link = "/ru/"
+link = "/batchpack/ru/"
 lang = "ru"
 
 [[project.theme.palette]]
