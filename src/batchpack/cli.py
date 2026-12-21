@@ -51,6 +51,6 @@ app.command(
 app.command(name="clear", help="Strip EXIF, GPS, and other metadata from images.")(
     clear_command
 )
-app.command(name="inspect", help="Strip EXIF, GPS, and other metadata from images.")(
+app.command(name="inspect", help="Displays detailed information about the image.")(
     inspect_command
 )

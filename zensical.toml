@@ -3,6 +3,8 @@ site_name = "batchpack"
 site_description = "A console utility that provides a large number of tools for working with images."
 docs_dir = "docs/en"
 site_dir = "site"
+repo_url = "https://github.com/quantumlgm/batchpack"
+repo_name = "quantumlgm/batchpack"
 
 nav = [
     { "Home" = "index.md" },
@@ -10,6 +12,8 @@ nav = [
     { "Commands" = [
         { "bp convert" = "commands/convert.md" },
         { "bp optimize" = "commands/optimize.md" },
+        { "bp clear" = "commands/clear.md" },
+        { "bp inspect" = "commands/inspect.md" },
     ] },
 ]
 
@@ -22,6 +26,8 @@ features = [
     "navigation.instant",
     "search.highlight",
 ]
+logo = "assets/logo.png"
+favicon = "assets/logo.png"
 
 [[project.extra.alternate]]
 name = "English"
@@ -41,12 +47,16 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "red"
+accent = "red"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "red"
+accent = "deep orange"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 

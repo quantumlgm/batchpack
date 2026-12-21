@@ -3,6 +3,8 @@ site_name = "batchpack"
 site_description = "Быстрая CLI-утилита для пакетной конвертации и сжатия изображений."
 docs_dir = "docs/ru"
 site_dir = "site/ru"
+repo_url = "https://github.com/quantumlgm/batchpack"
+repo_name = "quantumlgm/batchpack"
 
 nav = [
     { "Главная" = "index.md" },
@@ -10,6 +12,8 @@ nav = [
     { "Команды" = [
         { "bp convert" = "commands/convert.md" },
         { "bp optimize" = "commands/optimize.md" },
+        { "bp clear" = "commands/clear.md" },
+        { "bp inspect" = "commands/inspect.md" },
     ] },
 ]
 
@@ -22,6 +26,8 @@ features = [
     "navigation.instant",
     "search.highlight",
 ]
+logo = "assets/logo.png"
+favicon = "assets/logo.png"
 
 [[project.extra.alternate]]
 name = "English"
@@ -42,14 +48,19 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "red"
+accent = "red"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "red"
+accent = "deep orange"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
+
 
 [project.markdown_extensions]
 abbr = {}

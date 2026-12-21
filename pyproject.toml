@@ -30,7 +30,6 @@ dependencies = [
     "pillow>=13.0.0",
     "rich>=15.0.0",
     "typer>=0.29.3",
-    "zensical>=0.1.7",
 ]
 
 [project.scripts]
@@ -46,6 +45,7 @@ dev = [
     "pre-commit>=4.7.0",
     "pyright>=1.1.390",
     "ruff>=0.9.6",
+    "zensical>=0.1.7",
 ]
 
 [tool.pyright]
