@@ -13,7 +13,7 @@
 
 **batchpack** (`bp`) is a fast, UX-focused CLI utility for batch image processing. It works out of the box with sensible defaults while giving you clean control over target formats, compression presets, and output directories.
 
-> **Documentation:** Full guides, command references, and configuration details are available in the **[Batchpack Documentation](https://example.com)**
+> **Documentation:** Full guides, command references, and configuration details are available in the **[Batchpack Documentation](https://quantumlgm.github.io/batchpack/)**
 
 <div align="center">
   <img src="docs/assets/demo.gif" alt="batchpack demo" width="800" />
@@ -59,11 +59,7 @@ Run `bp --help` or `bp <command> --help` to see all available arguments and flag
 
 ## Documentation
 
-For detailed usage instructions, command options, and examples, visit the **[Documentation](https://example.com)**:
-
-- [Getting Started](https://example.com)
-- [Commands Reference](https://example.com)
-- [Русская документация](https://example.com)
+For detailed usage instructions, command options, and examples, visit the **[Documentation](https://quantumlgm.github.io/batchpack/)**:
 
 ## License
 
