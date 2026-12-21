@@ -59,7 +59,7 @@ Run `bp --help` or `bp <command> --help` to see all available arguments and flag
 
 ## Documentation
 
-For detailed usage instructions, command options, and examples, visit the **[Documentation](https://quantumlgm.github.io/batchpack/)**:
+For detailed usage instructions, command options, and examples, visit the **[Documentation](https://quantumlgm.github.io/batchpack/)**
 
 ## License
 
