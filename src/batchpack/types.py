@@ -128,3 +128,33 @@ class FolderResult:
         return sum(
             r.bytes_after for r in self.results if r.status is ImageStatus.SUCCESS
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ExifSummary:
+    orientation: int | None = None
+    make: str | None = None
+    model: str | None = None
+    software: str | None = None
+    date_taken: str | None = None
+    has_gps: bool = False
+    tags_count: int = 0
+    raw_tags: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class InspectResult:
+    name: str
+    full_path: Path
+    size_bytes: int
+    modified_at: float
+    format: str
+    mode: str
+    width: int
+    height: int
+    aspect_ratio: str | None
+    dpi: tuple[float, float] | None
+    has_icc_profile: bool
+    has_transparency: bool
+    is_progressive: bool
+    exif: ExifSummary

@@ -1,10 +1,12 @@
+import json
+from dataclasses import asdict
 from pathlib import Path
-from pprint import pprint
 from typing import Annotated
 
 import typer
 
 from batchpack.core.inspect import inspect_image
+from batchpack.display import console, print_inspect
 
 
 def inspect_command(
@@ -17,5 +19,17 @@ def inspect_command(
             help="Path to the file or directory",
         ),
     ],
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Return result in json format")
+    ] = False,
+    show_exif: Annotated[
+        bool, typer.Option("--exif", help="Show all exif tags")
+    ] = False,
 ) -> None:
-    pprint(inspect_image(path=path))
+    info = inspect_image(path=path)
+
+    if as_json:
+        console.print_json(json.dumps(asdict(info), default=str))
+        return
+
+    print_inspect(show_exif=show_exif, info=info)

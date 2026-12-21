@@ -1,5 +1,6 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from datetime import datetime
 
 from rich.console import Console
 from rich.progress import (
@@ -10,7 +11,7 @@ from rich.progress import (
     TimeElapsedColumn,
 )
 
-from batchpack.types import FolderResult, ImageResult, ImageStatus
+from batchpack.types import FolderResult, ImageResult, ImageStatus, InspectResult
 
 console = Console()
 err_console = Console(stderr=True)
@@ -91,3 +92,47 @@ def print_result(
         console.print(f"[green]{action_label}:[/green] {result.output}")
         if result.bytes_before > 0:
             console.print(_format_diff_line(result.bytes_before, result.bytes_after))
+
+
+def print_inspect(show_exif: bool, info: InspectResult) -> None:
+    modified = datetime.fromtimestamp(info.modified_at).strftime("%Y-%m-%d %H:%M:%S")
+    megapixels = (info.width * info.height) / 1_000_000
+
+    console.print(f"[bold cyan]{info.name}[/bold cyan] [dim]({info.full_path})[/dim]")
+    console.print(
+        f"  [dim]Format:[/dim] {info.format} ({info.mode})  "
+        f"[dim]Size:[/dim] {_format_size(info.size_bytes)}  "
+        f"[dim]Modified:[/dim] {modified}"
+    )
+    console.print(
+        f"  [dim]Dimensions:[/dim] {info.width}x{info.height} ({megapixels:.2f} MP, {info.aspect_ratio or 'N/A'})"
+    )
+
+    flags = []
+    if info.has_transparency:
+        flags.append("Transparency")
+    if info.has_icc_profile:
+        flags.append("ICC Profile")
+    if info.is_progressive:
+        flags.append("Progressive")
+    if info.dpi:
+        flags.append(f"DPI {int(info.dpi[0])}x{int(info.dpi[1])}")
+
+    console.print(f"  [dim]Features:[/dim] {', '.join(flags) if flags else 'None'}")
+
+    exif = info.exif
+    gps_badge = "[yellow]Yes[/yellow]" if exif.has_gps else "[green]No[/green]"
+    camera = " ".join(filter(None, (exif.make, exif.model))) or "Unknown"
+    console.print(
+        f"  [dim]Metadata:[/dim] {exif.tags_count} tags | "
+        f"GPS: {gps_badge} | "
+        f"Camera: {camera} | "
+        f"Date: {exif.date_taken or 'N/A'}"
+    )
+    if show_exif:
+        if exif.raw_tags:
+            console.print("  [dim]EXIF Tags:[/dim]")
+            for key, value in exif.raw_tags.items():
+                console.print(f"    [dim]{key}:[/dim] {value}")
+        else:
+            console.print("  [dim]EXIF Tags:[/dim] None")
