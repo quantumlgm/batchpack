@@ -16,7 +16,7 @@ def inspect_command(
             file_okay=True,
             exists=True,
             readable=True,
-            help="Path to the file or directory",
+            help="Path to the file",
         ),
     ],
     as_json: Annotated[
