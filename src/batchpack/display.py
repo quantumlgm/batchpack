@@ -10,11 +10,23 @@ from rich.progress import (
     TextColumn,
     TimeElapsedColumn,
 )
+from rich.theme import Theme
 
 from batchpack.types import FolderResult, ImageResult, ImageStatus, InspectResult
 
-console = Console()
-err_console = Console(stderr=True)
+theme = Theme(
+    {
+        "brand": "bold cyan",
+        "success": "green",
+        "warning": "yellow",
+        "error": "bold red",
+        "muted": "dim",
+        "value": "white",
+    }
+)
+
+console = Console(theme=theme, highlight=False)
+err_console = Console(stderr=True, theme=theme, highlight=False)
 
 
 def _format_size(num_bytes: int) -> str:
@@ -32,27 +44,28 @@ def _format_size(num_bytes: int) -> str:
 def _format_diff_line(bytes_before: int, bytes_after: int) -> str:
     diff = bytes_after - bytes_before
     pct = (diff / bytes_before) * 100
-    color = "green" if diff <= 0 else "yellow"
+    style = "success" if diff <= 0 else "warning"
     sign = "+" if diff > 0 else ""
     return (
-        f"{_format_size(bytes_before)} -> {_format_size(bytes_after)} "
-        f"[[{color}]{sign}{_format_size(diff)} | {pct:+.2f}%[/{color}]]"
+        f"[value]{_format_size(bytes_before)}[/value] [muted]->[/muted] "
+        f"[value]{_format_size(bytes_after)}[/value] "
+        f"[[{style}]{sign}{_format_size(diff)} | {pct:+.2f}%[/{style}]]"
     )
 
 
 @contextmanager
 def track_progress(total: int) -> Iterator[Callable[[ImageResult], None]]:
     progress = Progress(
-        TextColumn("["),
+        TextColumn("[muted][[/muted]"),
         TimeElapsedColumn(),
-        TextColumn("] ["),
+        TextColumn("[muted]] [[/muted]"),
         BarColumn(
             bar_width=40,
-            complete_style="green",
-            finished_style="green",
-            pulse_style="green",
+            complete_style="cyan",
+            finished_style="success",
+            pulse_style="brand",
         ),
-        TextColumn("]"),
+        TextColumn("[muted]][/muted]"),
         MofNCompleteColumn(),
         console=console,
     )
@@ -71,41 +84,49 @@ def print_result(
     if isinstance(result, FolderResult):
         total = len(result.results)
         console.print(
-            f"{result.action_label} {total} files "
-            f"([green]{result.success_count} success[/green], "
-            f"[yellow]{result.skipped_count} skipped[/yellow], "
-            f"[red]{result.error_count} errors[/red])"
+            f"[value]{result.action_label} {total} files[/value] "
+            f"([success]{result.success_count} success[/success], "
+            f"[warning]{result.skipped_count} skipped[/warning], "
+            f"[error]{result.error_count} errors[/error])"
         )
         if result.total_before > 0:
             console.print(_format_diff_line(result.total_before, result.total_after))
         if result.details:
-            console.print(f"[dim]{result.details}[/dim]")
-
+            console.print(f"[muted]{result.details}[/muted]")
         return
 
     if result.status is ImageStatus.SKIPPED:
         reason = f" ({result.details})" if result.details else ""
-        console.print(f"[yellow]Skipped:[/yellow] {result.path}[dim]{reason}[/dim]")
+        console.print(
+            f"[warning]Skipped:[/warning] [value]{result.path}[/value][muted]{reason}[/muted]"
+        )
     elif result.status is ImageStatus.ERROR:
-        console.print(f"[red]Error:[/red] {result.path} ({result.error})")
+        err_console.print(
+            f"[error]Error:[/error] [value]{result.path}[/value] [muted]({result.error})[/muted]"
+        )
     else:
-        console.print(f"[green]{action_label}:[/green] {result.output}")
+        console.print(
+            f"[success]{action_label}:[/success] [value]{result.output}[/value]"
+        )
         if result.bytes_before > 0:
             console.print(_format_diff_line(result.bytes_before, result.bytes_after))
+        if result.details:
+            console.print(f"[muted]{result.details}[/muted]")
 
 
 def print_inspect(show_exif: bool, info: InspectResult) -> None:
     modified = datetime.fromtimestamp(info.modified_at).strftime("%Y-%m-%d %H:%M:%S")
     megapixels = (info.width * info.height) / 1_000_000
 
-    console.print(f"[bold cyan]{info.name}[/bold cyan] [dim]({info.full_path})[/dim]")
+    console.print(f"[brand]{info.name}[/brand] [muted]({info.full_path})[/muted]")
     console.print(
-        f"  [dim]Format:[/dim] {info.format} ({info.mode})  "
-        f"[dim]Size:[/dim] {_format_size(info.size_bytes)}  "
-        f"[dim]Modified:[/dim] {modified}"
+        f"  [muted]Format:[/muted] [value]{info.format}[/value] [muted]({info.mode})[/muted]  "
+        f"[muted]Size:[/muted] [value]{_format_size(info.size_bytes)}[/value]  "
+        f"[muted]Modified:[/muted] [value]{modified}[/value]"
     )
     console.print(
-        f"  [dim]Dimensions:[/dim] {info.width}x{info.height} ({megapixels:.2f} MP, {info.aspect_ratio or 'N/A'})"
+        f"  [muted]Dimensions:[/muted] [value]{info.width}x{info.height}[/value] "
+        f"[muted]({megapixels:.2f} MP, {info.aspect_ratio or 'N/A'})[/muted]"
     )
 
     flags = []
@@ -118,21 +139,21 @@ def print_inspect(show_exif: bool, info: InspectResult) -> None:
     if info.dpi:
         flags.append(f"DPI {int(info.dpi[0])}x{int(info.dpi[1])}")
 
-    console.print(f"  [dim]Features:[/dim] {', '.join(flags) if flags else 'None'}")
+    features_str = ", ".join(flags) if flags else "None"
+    console.print(f"  [muted]Features:[/muted] [value]{features_str}[/value]")
 
     exif = info.exif
-    gps_badge = "[yellow]Yes[/yellow]" if exif.has_gps else "[green]No[/green]"
+    gps_badge = "[warning]Yes[/warning]" if exif.has_gps else "[success]No[/success]"
     camera = " ".join(filter(None, (exif.make, exif.model))) or "Unknown"
     console.print(
-        f"  [dim]Metadata:[/dim] {exif.tags_count} tags | "
-        f"GPS: {gps_badge} | "
-        f"Camera: {camera} | "
-        f"Date: {exif.date_taken or 'N/A'}"
+        f"  [muted]Metadata:[/muted] [value]{exif.tags_count} tags[/value] [muted]|[/muted] "
+        f"[muted]GPS:[/muted] {gps_badge} [muted]|[/muted] "
+        f"[muted]Camera:[/muted] [value]{camera}[/value] [muted]|[/muted] "
+        f"[muted]Date:[/muted] [value]{exif.date_taken or 'N/A'}[/value]"
     )
-    if show_exif:
-        if exif.raw_tags:
-            console.print("  [dim]EXIF Tags:[/dim]")
-            for key, value in exif.raw_tags.items():
-                console.print(f"    [dim]{key}:[/dim] {value}")
-        else:
-            console.print("  [dim]EXIF Tags:[/dim] None")
+    if show_exif and exif.raw_tags:
+        console.print("  [muted]EXIF Tags:[/muted]")
+        for key, value in exif.raw_tags.items():
+            console.print(f"    [muted]{key}:[/muted] [value]{value}[/value]")
+    else:
+        console.print("  [muted]EXIF Tags:[/muted] [value]None[/value]")
