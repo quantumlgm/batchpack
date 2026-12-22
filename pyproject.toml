@@ -32,6 +32,12 @@ dependencies = [
     "typer>=0.29.3",
 ]
 
+[project.urls]
+Homepage = "https://quantumlgm.github.io/batchpack/"
+Documentation = "https://quantumlgm.github.io/batchpack/"
+Repository = "https://github.com/quantumlgm/batchpack"
+Issues = "https://github.com/quantumlgm/batchpack/issues"
+
 [project.scripts]
 batchpack = "batchpack.cli:app"
 bp = "batchpack.cli:app"

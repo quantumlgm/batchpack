@@ -1,29 +1,29 @@
 <div align="right">
-  <a href="README.md">English</a> | <b>Русский</b>
+  <a href="https://github.com/quantumlgm/batchpack/blob/main/README.md">English</a> | <b>Русский</b>
 </div>
 
-<img src="docs/assets/logo.png" alt="batchpack logo" width="120" />
+<img src="https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/logo.png" alt="batchpack logo" width="120" />
 
 # batchpack
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/quantumlgm/batchpack/blob/main/LICENSE)
-[![CI](https://shields.io)](https://github.com)
-[![MVP Status](https://shields.io)](https://github.com/quantumlgm/batchpack)
+[![CI](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml)
+[![Статус](https://img.shields.io/badge/status-in%20development-orange)](https://github.com/quantumlgm/batchpack)
 [![Last Commit](https://img.shields.io/github/last-commit/quantumlgm/batchpack)](https://github.com/quantumlgm/batchpack/commits/main)
 
 **batchpack** (`bp`) — быстрая CLI-утилита для пакетной обработки изображений с продуманным UX. Работает «из коробки» с разумными настройками по умолчанию, позволяя гибко управлять форматами, пресетами сжатия и директориями вывода.
 
-> **Документация:** Подробные руководства, справочник команд и параметры настройки доступны в **[Документации Batchpack](https://quantumlgm.github.io/batchpack/ru)**
+> **Документация:** Подробные руководства, справочник команд и примеры использования доступны в **[Документации Batchpack](https://quantumlgm.github.io/batchpack/ru)**
 
 <div align="center">
-  <img src="docs/assets/demo.gif" alt="batchpack demo" width="800" />
+  <img src="https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/demo.gif" alt="batchpack demo" width="800" />
 </div>
 
 ## Возможности
 
 - **Удобный UX без лишних сложностей** — чистый вывод в терминал, прогресс-бары и понятные команды без громоздких флагов.
 - **Пакетная обработка** — конвертация и сжатие как отдельных файлов, так и целых папок с рекурсивным обходом.
-- **Умные пресеты и ручной контроль** — используйте готовые профили сжатия для быстрого результата или настраивайте качество, форматы и перезапись файлов вручную.
+- **Умные пресеты и гибкий контроль** — используйте готовые пресеты сжатия для быстрого результата, выбирайте форматы и директории вывода и управляйте перезаписью файлов с помощью `--force`.
 - **Поддержка популярных форматов** — работа с `jpeg`, `png`, `webp`, `avif`, `ico`, `bmp` и `tiff`.
 
 ## Установка
