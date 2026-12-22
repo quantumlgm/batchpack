@@ -6,6 +6,7 @@
 
 # batchpack
 
+[![GitHub звезды](https://img.shields.io/github/stars/quantumlgm/batchpack?style=flat&label=Stars)](https://github.com/quantumlgm/batchpack)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/quantumlgm/batchpack/blob/main/LICENSE)
 [![CI](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml)
 [![Status](https://img.shields.io/badge/status-in%20development-orange)](https://github.com/quantumlgm/batchpack)
@@ -62,3 +63,5 @@ For detailed usage instructions, command options, and examples, visit the **[Doc
 ## License
 
 GNU General Public License v3.0
+
+[![Please Star](https://img.shields.io/badge/Please_Star_this_repo-%E2%AD%90-yellow?style=for-the-badge&logo=github)](https://github.com/quantumlgm/batchpack)

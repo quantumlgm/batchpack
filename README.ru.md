@@ -6,10 +6,12 @@
 
 # batchpack
 
+[![GitHub Repo stars](https://img.shields.io/github/stars/quantumlgm/batchpack?style=flat&label=Stars)](https://github.com/quantumlgm/batchpack)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/quantumlgm/batchpack/blob/main/LICENSE)
 [![CI](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/quantumlgm/batchpack/actions/workflows/ci.yml)
 [![Статус](https://img.shields.io/badge/status-in%20development-orange)](https://github.com/quantumlgm/batchpack)
-[![Last Commit](https://img.shields.io/github/last-commit/quantumlgm/batchpack)](https://github.com/quantumlgm/batchpack/commits/main)
+[![Последний коммит](https://img.shields.io/github/last-commit/quantumlgm/batchpack)](https://github.com/quantumlgm/batchpack/commits/main)
+
 
 **batchpack** (`bp`) — быстрая CLI-утилита для пакетной обработки изображений с продуманным UX. Работает «из коробки» с разумными настройками по умолчанию, позволяя гибко управлять форматами, пресетами сжатия и директориями вывода.
 
@@ -62,3 +64,5 @@ bp optimize ./images hard
 ## Лицензия
 
 GNU General Public License v3.0
+
+[![Please Star](https://img.shields.io/badge/Please_Star_this_repo-%E2%AD%90-yellow?style=for-the-badge&logo=github)](https://github.com/quantumlgm/batchpack)
