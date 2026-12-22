@@ -15,9 +15,7 @@
 
 > **Документация:** Подробные руководства, справочник команд и примеры использования доступны в **[Документации Batchpack](https://quantumlgm.github.io/batchpack/ru)**
 
-<div align="center">
-  <img src="https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/demo.gif" alt="batchpack demo" width="800" />
-</div>
+![batchpack demo](https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/demo.gif)
 
 ## Возможности
 
