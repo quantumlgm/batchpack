@@ -44,6 +44,7 @@ build-backend = "uv_build"
 dev = [
     "pre-commit>=4.7.0",
     "pyright>=1.1.390",
+    "pytest>=9.2.0",
     "ruff>=0.9.6",
     "zensical>=0.1.7",
 ]

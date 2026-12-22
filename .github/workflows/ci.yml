@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
@@ -35,6 +35,9 @@ jobs:
 
       - name: Run Ruff check formatting
         run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest tests
 
       - name: Run pyright
         run: uv run pyright

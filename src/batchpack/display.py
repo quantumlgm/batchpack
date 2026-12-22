@@ -114,7 +114,7 @@ def print_result(
             console.print(f"[muted]{result.details}[/muted]")
 
 
-def print_inspect(show_exif: bool, info: InspectResult) -> None:
+def print_inspect(info: InspectResult, show_exif: bool = False) -> None:
     modified = datetime.fromtimestamp(info.modified_at).strftime("%Y-%m-%d %H:%M:%S")
     megapixels = (info.width * info.height) / 1_000_000
 
@@ -155,5 +155,10 @@ def print_inspect(show_exif: bool, info: InspectResult) -> None:
         console.print("  [muted]EXIF Tags:[/muted]")
         for key, value in exif.raw_tags.items():
             console.print(f"    [muted]{key}:[/muted] [value]{value}[/value]")
+    elif exif.raw_tags:
+        console.print(
+            f"  [muted]EXIF Tags:[/muted] [value]{exif.tags_count} tags[/value] "
+            "[muted](use --exif to view)[/muted]"
+        )
     else:
-        console.print("  [muted]EXIF Tags:[/muted] [value]None[/value]")
+        console.print("  [muted]EXIF Tags:[/muted] [value]Not found[/value]")

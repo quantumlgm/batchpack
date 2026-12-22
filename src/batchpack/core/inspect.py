@@ -10,7 +10,6 @@ from batchpack.types import ExifSummary, InspectResult
 
 def inspect_image(
     path: Path,
-    show_exif: bool = False,
 ) -> InspectResult:
     image_check(path)
     stat = path.stat()
