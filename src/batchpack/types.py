@@ -48,6 +48,43 @@ class OptimizePreset(StrEnum):
     EXTRA = "extra"
 
 
+class ResizePreset(StrEnum):
+    REELS = "reels"
+    POST = "post"
+    SQUARE = "square"
+    YOUTUBE = "youtube"
+    HD = "hd"
+    FHD = "fhd"
+    QHD = "qhd"
+    UHD = "uhd"
+    AVATAR = "avatar"
+    ICON = "icon"
+    FAVICON = "favicon"
+
+    @property
+    def dimensions(self) -> tuple[int, int]:
+        mapping: dict[ResizePreset, tuple[int, int]] = {
+            ResizePreset.REELS: (1080, 1920),
+            ResizePreset.POST: (1080, 1350),
+            ResizePreset.SQUARE: (1080, 1080),
+            ResizePreset.YOUTUBE: (1280, 720),
+            ResizePreset.HD: (1280, 720),
+            ResizePreset.FHD: (1920, 1080),
+            ResizePreset.QHD: (2560, 1440),
+            ResizePreset.UHD: (3840, 2160),
+            ResizePreset.AVATAR: (512, 512),
+            ResizePreset.ICON: (256, 256),
+            ResizePreset.FAVICON: (64, 64),
+        }
+        return mapping[self]
+
+
+class ResizeMode(StrEnum):
+    CONTAIN = "contain"
+    COVER = "cover"
+    STRETCH = "stretch"
+
+
 PathParam = Annotated[
     Path,
     typer.Argument(
@@ -97,6 +134,8 @@ class ImageResult:
     bytes_after: int = 0
     error: str | None = None
     details: str | None = None
+    dimensions_before: tuple[int, int] | None = None
+    dimensions_after: tuple[int, int] | None = None
 
 
 @dataclass(slots=True)

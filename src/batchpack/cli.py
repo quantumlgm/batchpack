@@ -7,6 +7,7 @@ from batchpack.commands.clear import clear_command
 from batchpack.commands.convert import convert_command
 from batchpack.commands.inspect import inspect_command
 from batchpack.commands.optimize import optimize_command
+from batchpack.commands.resize import resize_command
 from batchpack.display import console
 
 app = typer.Typer(
@@ -54,3 +55,7 @@ app.command(name="clear", help="Strip EXIF, GPS, and other metadata from images.
 app.command(name="inspect", help="Displays detailed information about the image.")(
     inspect_command
 )
+app.command(
+    name="resize",
+    help="Resize images using presets or custom dimensions.",
+)(resize_command)

@@ -56,6 +56,15 @@ def _format_diff_line(bytes_before: int, bytes_after: int) -> str:
     )
 
 
+def _format_dimensions(
+    dimensions_before: tuple[int, int],
+    dimensions_after: tuple[int, int],
+) -> str:
+    before = f"{dimensions_before[0]}x{dimensions_before[1]}"
+    after = f"{dimensions_after[0]}x{dimensions_after[1]}"
+    return f"[value]{before}[/value] [muted]->[/muted] [value]{after}[/value]"
+
+
 @contextmanager
 def track_progress(total: int) -> Iterator[Callable[[ImageResult], None]]:
     progress = Progress(
@@ -106,6 +115,16 @@ def print_result(
                 err_console.print(
                     f"[error]Error:[/error] [value]{item.path}[/value] [muted]({item.error})[/muted]"
                 )
+            elif (
+                item.dimensions_before is not None and item.dimensions_after is not None
+            ):
+                output = item.output or item.path
+                console.print(
+                    f"[success]{result.action_label}:[/success] [value]{output}[/value] "
+                    f"[muted]([/muted]"
+                    f"{_format_dimensions(item.dimensions_before, item.dimensions_after)}"
+                    f"[muted])[/muted]"
+                )
         return
 
     if result.status is ImageStatus.SKIPPED:
@@ -121,6 +140,11 @@ def print_result(
         console.print(
             f"[success]{action_label}:[/success] [value]{result.output}[/value]"
         )
+        if result.dimensions_before is not None and result.dimensions_after is not None:
+            console.print(
+                f"[muted]Dimensions:[/muted] "
+                f"{_format_dimensions(result.dimensions_before, result.dimensions_after)}"
+            )
         if result.bytes_before > 0:
             console.print(_format_diff_line(result.bytes_before, result.bytes_after))
         if result.details:

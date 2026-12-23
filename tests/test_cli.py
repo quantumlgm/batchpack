@@ -13,7 +13,7 @@ def test_cli_help_lists_commands() -> None:
     result = runner.invoke(app, ["--help"])
 
     assert result.exit_code == 0
-    for command in ("convert", "optimize", "clear", "inspect"):
+    for command in ("convert", "optimize", "clear", "inspect", "resize"):
         assert command in result.output
 
 

@@ -36,3 +36,7 @@ class EmptyDirectoryError(BatchpackError):
         self.hint = f"The directory is empty: {directory}."
 
         super().__init__(self.hint)
+
+
+class InvalidResizeOptionsError(BatchpackError):
+    hint = "Specify either a preset or --width / --height, not both."

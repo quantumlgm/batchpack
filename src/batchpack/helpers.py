@@ -3,7 +3,12 @@ from pathlib import Path
 import typer
 
 from batchpack.exceptions import EmptyDirectoryError, ImageSkippedError
-from batchpack.types import OptimizePreset, SupportedExtension, TargetFormat
+from batchpack.types import (
+    OptimizePreset,
+    ResizePreset,
+    SupportedExtension,
+    TargetFormat,
+)
 
 
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
@@ -21,7 +26,7 @@ def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
     return paths
 
 
-type Modes = TargetFormat | OptimizePreset
+type Modes = TargetFormat | OptimizePreset | ResizePreset
 
 
 def resolve_output_path(
@@ -30,6 +35,7 @@ def resolve_output_path(
     output_dir: Path | None = None,
     force: bool = False,
     reserved: set[Path] | None = None,
+    suffix: str | None = None,
 ) -> Path:
     base_dir = output_dir if output_dir is not None else path.parent
 
@@ -41,6 +47,15 @@ def resolve_output_path(
         if not force and path.stem.endswith(f"_{mode}"):
             raise ImageSkippedError(f"already optimized with '{mode}' preset")
         output_path = (base_dir / path.name).with_stem(f"{path.stem}_{mode}")
+    elif isinstance(mode, ResizePreset):
+        resize_suffix = f"_{mode.value}"
+        if not force and path.stem.endswith(resize_suffix):
+            raise ImageSkippedError(f"already resized with '{mode}' preset")
+        output_path = (base_dir / path.name).with_stem(f"{path.stem}{resize_suffix}")
+    elif suffix is not None:
+        if not force and path.stem.endswith(suffix):
+            raise ImageSkippedError("already resized")
+        output_path = (base_dir / path.name).with_stem(f"{path.stem}{suffix}")
     else:
         if not force and path.stem.endswith("_cleared"):
             raise ImageSkippedError("metadata already cleared")
@@ -63,6 +78,7 @@ def validate_input_path(
     mode: Modes | None = None,
     force: bool = False,
     recursive: bool = False,
+    suffix: str | None = None,
 ) -> None:
     if recursive:
         raise typer.BadParameter("--recursive can only be used with a directory.")
@@ -77,5 +93,9 @@ def validate_input_path(
     elif not force:
         if isinstance(mode, OptimizePreset) and path.stem.endswith(f"_{mode}"):
             raise typer.BadParameter("The image is already compressed.")
-        if mode is None and path.stem.endswith("_cleared"):
+        if isinstance(mode, ResizePreset) and path.stem.endswith(f"_{mode}"):
+            raise typer.BadParameter("The image is already resized.")
+        if suffix is not None and path.stem.endswith(suffix):
+            raise typer.BadParameter("The image is already resized.")
+        if mode is None and suffix is None and path.stem.endswith("_cleared"):
             raise typer.BadParameter("The image metadata is already cleared.")
