@@ -2,7 +2,7 @@
   <b>English</b> | <a href="https://github.com/quantumlgm/batchpack/blob/main/README.ru.md">Русский</a>
 </div>
 
-![batchpack logo](https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/logo.png)
+<img src="https://raw.githubusercontent.com/quantumlgm/batchpack/main/docs/assets/logo.png" alt="batchpack logo" width="120" />
 
 # batchpack
 
