@@ -6,7 +6,8 @@ from typing import Annotated
 import typer
 
 from batchpack.core.inspect import inspect_image
-from batchpack.display import console, print_inspect
+from batchpack.display import console, exit_with_error, print_inspect
+from batchpack.exceptions import BatchpackError
 
 
 def inspect_command(
@@ -26,7 +27,10 @@ def inspect_command(
         bool, typer.Option("--exif", help="Show all exif tags")
     ] = False,
 ) -> None:
-    info = inspect_image(path=path)
+    try:
+        info = inspect_image(path=path)
+    except BatchpackError as error:
+        exit_with_error(error)
 
     if as_json:
         console.print_json(json.dumps(asdict(info), default=str))

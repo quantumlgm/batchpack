@@ -40,6 +40,11 @@ def convert_image(
     bytes_before = path.stat().st_size
     with Image.open(path) as image:
         image = ImageOps.exif_transpose(image)
+        save_params: dict = {}
+        if icc := image.info.get("icc_profile"):
+            save_params["icc_profile"] = icc
+        if exif := image.info.get("exif"):
+            save_params["exif"] = exif
 
         if target_format in (TargetFormat.JPEG, TargetFormat.BMP) and image.mode in (
             "RGBA",
@@ -50,7 +55,7 @@ def convert_image(
 
             background = Image.new("RGB", image.size, (255, 255, 255))
             background.paste(image, mask=image.split()[-1])
-            background.save(output_path, format=target_format.upper())
+            background.save(output_path, format=target_format.upper(), **save_params)
 
             bytes_after = output_path.stat().st_size
             return ImageResult(
@@ -66,7 +71,7 @@ def convert_image(
         if image.mode == "CMYK":
             image = image.convert("RGB")
 
-        image.save(output_path, format=target_format.upper())
+        image.save(output_path, format=target_format.upper(), **save_params)
         bytes_after = output_path.stat().st_size
 
     return ImageResult(

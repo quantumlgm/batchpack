@@ -3,7 +3,8 @@ from typing import Annotated
 import typer
 
 from batchpack.core.convert import convert_directory, convert_image
-from batchpack.display import print_result, track_progress
+from batchpack.display import exit_with_error, print_result, track_progress
+from batchpack.exceptions import BatchpackError
 from batchpack.helpers import collect_paths, validate_input_path
 from batchpack.types import (
     ForceParam,
@@ -34,7 +35,10 @@ def convert_command(
             raise typer.Exit(code=1)
 
     elif path.is_dir():
-        paths = collect_paths(path=path, recursive=recursive)
+        try:
+            paths = collect_paths(path=path, recursive=recursive)
+        except BatchpackError as error:
+            exit_with_error(error)
         with track_progress(total=len(paths)) as on_progress:
             results = convert_directory(
                 paths=paths,

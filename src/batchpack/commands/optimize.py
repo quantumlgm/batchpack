@@ -3,7 +3,8 @@ from typing import Annotated
 import typer
 
 from batchpack.core.optimize import optimize_directory, optimize_image
-from batchpack.display import print_result, track_progress
+from batchpack.display import exit_with_error, print_result, track_progress
+from batchpack.exceptions import BatchpackError
 from batchpack.helpers import collect_paths, validate_input_path
 from batchpack.types import (
     ForceParam,
@@ -39,7 +40,10 @@ def optimize_command(
             raise typer.Exit(code=1)
 
     elif path.is_dir():
-        paths = collect_paths(path=path, recursive=recursive)
+        try:
+            paths = collect_paths(path=path, recursive=recursive)
+        except BatchpackError as error:
+            exit_with_error(error)
         with track_progress(total=len(paths)) as on_progress:
             result = optimize_directory(
                 paths=paths,
