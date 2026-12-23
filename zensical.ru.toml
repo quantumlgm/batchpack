@@ -14,6 +14,7 @@ nav = [
         { "bp optimize" = "commands/optimize.md" },
         { "bp clear" = "commands/clear.md" },
         { "bp inspect" = "commands/inspect.md" },
+        { "bp resize" = "commands/resize.md" },
     ] },
 ]
 

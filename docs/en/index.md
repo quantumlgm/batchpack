@@ -46,6 +46,7 @@ bp --install-completion
 | [`bp optimize`](commands/optimize.md) | Compress and reduce file size using built-in presets (`gently`, `hard`, `extra`). |
 | [`bp clear`](commands/clear.md) | Remove EXIF, GPS, and other metadata while optionally keeping selected fields. |
 | [`bp inspect`](commands/inspect.md) | Display image details: format, dimensions, color mode, file size, and EXIF metadata. |
+| [`bp resize`](commands/resize.md) | Resize an image or directory using presets or custom dimensions. |
 
 !!! tip "Quick help"
     Run `bp --help` or `bp <command> --help` anytime to view arguments and flags directly in your terminal.
