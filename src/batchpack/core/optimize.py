@@ -3,7 +3,7 @@ from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from batchpack.core.checks import image_check
 from batchpack.exceptions import BatchpackError, ImageSkippedError
@@ -45,19 +45,18 @@ def optimize_image(
             )
 
     with Image.open(path) as image:
+        save_format = image.format or ext.lstrip(".").upper()
+        image = ImageOps.exif_transpose(image)
+        metadata = {
+            key: image.info[key] for key in ("icc_profile", "exif") if key in image.info
+        }
         if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
             params: dict = {"optimize": True, "progressive": True}
 
             if preset == OptimizePreset.GENTLY:
                 params.update({"quality": 80, "subsampling": 0})
-                if exif := image.info.get("exif"):
-                    params["exif"] = exif
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
             elif preset == OptimizePreset.HARD:
                 params.update({"quality": 75, "subsampling": 1})
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
             elif preset == OptimizePreset.EXTRA:
                 params.update({"quality": 60, "subsampling": 2})
 
@@ -73,14 +72,8 @@ def optimize_image(
 
         elif ext == SupportedExtension.WEBP:
             if preset == OptimizePreset.GENTLY:
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
-                if exif := image.info.get("exif"):
-                    params["exif"] = exif
                 params.update({"quality": 80, "method": 4, "lossless": True})
             elif preset == OptimizePreset.HARD:
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
                 params.update({"quality": 75, "method": 5, "lossless": False})
             elif preset == OptimizePreset.EXTRA:
                 params.update(
@@ -89,14 +82,8 @@ def optimize_image(
 
         elif ext == SupportedExtension.AVIF:
             if preset == OptimizePreset.GENTLY:
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
-                if exif := image.info.get("exif"):
-                    params["exif"] = exif
                 params.update({"quality": 80, "speed": 4, "subsampling": "4:4:4"})
             elif preset == OptimizePreset.HARD:
-                if icc := image.info.get("icc_profile"):
-                    params["icc_profile"] = icc
                 params.update({"quality": 65, "speed": 3, "subsampling": "4:2:2"})
             elif preset == OptimizePreset.EXTRA:
                 params.update({"quality": 50, "speed": 2, "subsampling": "4:2:0"})
@@ -130,8 +117,9 @@ def optimize_image(
                     image = image.quantize(colors=64, method=Image.Quantize.FASTOCTREE)
                 params["sizes"] = [(128, 128), (64, 64), (32, 32), (16, 16)]
 
+        for key, value in metadata.items():
+            params.setdefault(key, value)
         buf = io.BytesIO()
-        save_format = image.format or ext.lstrip(".").upper()
         image.save(buf, format=save_format, **params)
 
         original_size = path.stat().st_size

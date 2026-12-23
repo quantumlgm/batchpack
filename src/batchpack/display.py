@@ -1,7 +1,9 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
+from typing import NoReturn
 
+import typer
 from rich.console import Console
 from rich.progress import (
     BarColumn,
@@ -12,6 +14,7 @@ from rich.progress import (
 )
 from rich.theme import Theme
 
+from batchpack.exceptions import BatchpackError
 from batchpack.types import FolderResult, ImageResult, ImageStatus, InspectResult
 
 theme = Theme(
@@ -93,6 +96,16 @@ def print_result(
             console.print(_format_diff_line(result.total_before, result.total_after))
         if result.details:
             console.print(f"[muted]{result.details}[/muted]")
+        for item in result.results:
+            if item.status is ImageStatus.SKIPPED:
+                reason = f" ({item.details})" if item.details else ""
+                console.print(
+                    f"[warning]Skipped:[/warning] [value]{item.path}[/value][muted]{reason}[/muted]"
+                )
+            elif item.status is ImageStatus.ERROR:
+                err_console.print(
+                    f"[error]Error:[/error] [value]{item.path}[/value] [muted]({item.error})[/muted]"
+                )
         return
 
     if result.status is ImageStatus.SKIPPED:
@@ -112,6 +125,11 @@ def print_result(
             console.print(_format_diff_line(result.bytes_before, result.bytes_after))
         if result.details:
             console.print(f"[muted]{result.details}[/muted]")
+
+
+def exit_with_error(error: BatchpackError) -> NoReturn:
+    err_console.print(f"[error]Error:[/error] {error}")
+    raise typer.Exit(code=1) from error
 
 
 def print_inspect(info: InspectResult, show_exif: bool = False) -> None:
