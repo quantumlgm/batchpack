@@ -13,8 +13,15 @@ from batchpack.exceptions import (
     EmptyDirectoryError,
     ImageNotFoundError,
     InvalidImageError,
+    InvalidJobsError,
+    InvalidQualityError,
 )
-from batchpack.helpers import collect_paths, validate_input_path
+from batchpack.helpers import (
+    collect_paths,
+    validate_input_path,
+    validate_jobs,
+    validate_quality,
+)
 from batchpack.types import SupportedExtension, TargetFormat
 
 
@@ -126,3 +133,32 @@ def test_tif_extension_and_format_alias() -> None:
     assert ".tif" in SupportedExtension
     assert TargetFormat(".tif") is TargetFormat.TIFF
     assert TargetFormat("tif") is TargetFormat.TIFF
+
+
+def test_validate_quality_and_jobs() -> None:
+    validate_quality(None)
+    validate_quality(1)
+    validate_quality(100)
+    with pytest.raises(InvalidQualityError):
+        validate_quality(0)
+    with pytest.raises(InvalidQualityError):
+        validate_quality(101)
+
+    validate_jobs(None)
+    validate_jobs(1)
+    with pytest.raises(InvalidJobsError):
+        validate_jobs(0)
+    with pytest.raises(InvalidJobsError):
+        validate_jobs(-1)
+
+
+def test_jfif_and_gif_extensions_are_supported(tmp_path: Path) -> None:
+    assert ".jfif" in SupportedExtension
+    assert ".gif" in SupportedExtension
+    assert TargetFormat(".jfif") is TargetFormat.JPEG
+    assert TargetFormat("jfif") is TargetFormat.JPEG
+
+    jfif = tmp_path / "photo.jfif"
+    Image.new("RGB", (32, 16), "red").save(jfif, format="JPEG")
+
+    assert collect_paths(tmp_path) == [jfif]

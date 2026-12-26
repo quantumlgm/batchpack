@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pytest
 from PIL import ExifTags, Image
 
 from batchpack.core.convert import convert_directory, convert_image
@@ -141,3 +142,106 @@ def test_convert_directory_returns_results_sorted(tmp_path: Path) -> None:
         "c.png",
     ]
     assert result.success_count == 3
+
+
+def test_convert_quality_controls_output_size(noisy_jpeg: Path) -> None:
+    low = convert_image(
+        path=noisy_jpeg,
+        target_format=TargetFormat.WEBP,
+        quality=20,
+        force=True,
+    )
+    high = convert_image(
+        path=noisy_jpeg,
+        target_format=TargetFormat.WEBP,
+        quality=95,
+        force=True,
+    )
+
+    assert low.status is ImageStatus.SUCCESS
+    assert high.status is ImageStatus.SUCCESS
+    assert low.bytes_after < high.bytes_after
+
+
+def test_lossless_webp_preserves_pixels(noisy_png: Path) -> None:
+    result = convert_image(
+        path=noisy_png,
+        target_format=TargetFormat.WEBP,
+        lossless=True,
+        force=True,
+    )
+
+    assert result.status is ImageStatus.SUCCESS
+    assert result.output is not None
+    with Image.open(noisy_png) as source, Image.open(result.output) as converted:
+        assert converted.format == "WEBP"
+        assert converted.tobytes() == source.tobytes()
+
+
+def test_convert_lossless_rejects_unsupported_format(noisy_jpeg: Path) -> None:
+    result = convert_image(
+        path=noisy_jpeg,
+        target_format=TargetFormat.JPEG,
+        lossless=True,
+        force=True,
+    )
+
+    assert result.status is ImageStatus.ERROR
+    assert "Lossless mode is only supported" in str(result.error)
+
+
+def test_convert_jfif_input_to_png(tmp_path: Path) -> None:
+    jfif = tmp_path / "photo.jfif"
+    Image.new("RGB", (32, 16), "red").save(jfif, format="JPEG")
+
+    converted = convert_image(path=jfif, target_format=TargetFormat.PNG)
+
+    assert converted.status is ImageStatus.SUCCESS
+    assert converted.output is not None
+    with Image.open(converted.output) as image:
+        assert image.format == "PNG"
+        assert image.size == (32, 16)
+
+
+@pytest.mark.parametrize(
+    ("target_format", "expected_format", "extension"),
+    [
+        (TargetFormat.AVIF, "AVIF", ".avif"),
+        (TargetFormat.ICO, "ICO", ".ico"),
+        (TargetFormat.TIFF, "TIFF", ".tiff"),
+        (TargetFormat.WEBP, "WEBP", ".webp"),
+    ],
+)
+def test_convert_real_encoding_and_roundtrip(
+    tmp_path: Path,
+    target_format: TargetFormat,
+    expected_format: str,
+    extension: str,
+) -> None:
+    source = tmp_path / "source.png"
+    Image.new("RGB", (64, 64), (10, 120, 230)).save(source)
+
+    converted = convert_image(path=source, target_format=target_format)
+
+    assert converted.status is ImageStatus.SUCCESS
+    assert converted.output is not None
+    assert converted.output.suffix == extension
+    with Image.open(converted.output) as image:
+        assert image.format == expected_format
+        assert image.size == (64, 64)
+        image.load()
+        pixel = image.getpixel((0, 0))
+        assert isinstance(pixel, tuple)
+        assert all(
+            abs(channel - expected) <= 25
+            for channel, expected in zip(pixel, (10, 120, 230), strict=True)
+        )
+
+    roundtrip = convert_image(
+        path=converted.output, target_format=TargetFormat.PNG, force=True
+    )
+    assert roundtrip.status is ImageStatus.SUCCESS
+    assert roundtrip.output is not None
+    with Image.open(roundtrip.output) as image:
+        assert image.format == "PNG"
+        assert image.size == (64, 64)
