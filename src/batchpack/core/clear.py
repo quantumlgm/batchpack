@@ -6,7 +6,7 @@ from PIL import ExifTags, Image, ImageOps, JpegImagePlugin
 
 from batchpack.core.checks import checked_image
 from batchpack.exceptions import BatchpackError, ImageSkippedError
-from batchpack.helpers import resolve_output_path
+from batchpack.helpers import resolve_output_path, validate_jobs
 from batchpack.types import FolderResult, ImageResult, ImageStatus
 
 
@@ -18,13 +18,17 @@ def clear_image(
     keep_geo: bool = False,
     keep_date: bool = False,
     keep_camera: bool = False,
+    root_dir: Path | None = None,
 ) -> ImageResult:
     try:
         with checked_image(path) as image:
             if output_path is None:
                 try:
                     output_path = resolve_output_path(
-                        path=path, output_dir=output_dir, force=force
+                        path=path,
+                        output_dir=output_dir,
+                        force=force,
+                        root_dir=root_dir,
                     )
                 except ImageSkippedError as err:
                     return ImageResult(
@@ -108,7 +112,10 @@ def clear_directory(
     keep_date: bool = False,
     keep_camera: bool = False,
     on_progress: Callable[[ImageResult], None] | None = None,
+    root_dir: Path | None = None,
+    jobs: int | None = None,
 ) -> FolderResult:
+    validate_jobs(jobs)
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
     results: list[ImageResult] = []
@@ -120,6 +127,7 @@ def clear_directory(
                 force=force,
                 reserved=reserved,
                 output_dir=output_dir,
+                root_dir=root_dir,
             )
             reserved.add(output_path)
             planned.append((path, output_path))
@@ -133,7 +141,7 @@ def clear_directory(
             if on_progress is not None:
                 on_progress(result)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=jobs) as executor:
         tasks = [
             executor.submit(
                 clear_image,

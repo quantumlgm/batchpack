@@ -5,16 +5,22 @@ from pathlib import Path
 from PIL import Image, ImageOps, JpegImagePlugin
 
 from batchpack.core.checks import checked_image
+from batchpack.core.encoding import apply_quality_params, preserve_jpeg_quality
 from batchpack.exceptions import (
     BatchpackError,
     ImageSkippedError,
     InvalidResizeOptionsError,
 )
-from batchpack.helpers import resolve_output_path
+from batchpack.helpers import (
+    resolve_output_path,
+    validate_jobs,
+    validate_quality,
+)
 from batchpack.types import (
     FolderResult,
     ImageResult,
     ImageStatus,
+    ResizeGravity,
     ResizeMode,
     ResizePreset,
 )
@@ -24,6 +30,8 @@ def validate_resize_options(
     preset: ResizePreset | None = None,
     width: int | None = None,
     height: int | None = None,
+    mode: ResizeMode = ResizeMode.CONTAIN,
+    gravity: ResizeGravity = ResizeGravity.CENTER,
 ) -> None:
     if preset is not None and (width is not None or height is not None):
         raise InvalidResizeOptionsError(
@@ -35,6 +43,8 @@ def validate_resize_options(
         raise InvalidResizeOptionsError("--width must be greater than 0.")
     if height is not None and height <= 0:
         raise InvalidResizeOptionsError("--height must be greater than 0.")
+    if gravity is not ResizeGravity.CENTER and mode is not ResizeMode.COVER:
+        raise InvalidResizeOptionsError("--gravity can only be used with --mode cover.")
 
 
 def resize_output_suffix(
@@ -59,6 +69,8 @@ def _resize_pixels(
     mode: ResizeMode,
     width: int | None,
     height: int | None,
+    no_upscale: bool = False,
+    gravity: ResizeGravity = ResizeGravity.CENTER,
 ) -> Image.Image:
     src_width, src_height = image.size
     if preset is not None:
@@ -68,13 +80,28 @@ def _resize_pixels(
 
     if target_width is not None and target_height is not None:
         if mode is ResizeMode.STRETCH:
-            return image.resize((target_width, target_height), Image.Resampling.LANCZOS)
+            out_width, out_height = target_width, target_height
+            if no_upscale:
+                out_width = min(out_width, src_width)
+                out_height = min(out_height, src_height)
+            return image.resize((out_width, out_height), Image.Resampling.LANCZOS)
         if mode is ResizeMode.COVER:
+            factor = 1.0
+            if no_upscale:
+                factor = min(
+                    1.0,
+                    src_width / target_width,
+                    src_height / target_height,
+                )
+            output_size = (
+                max(1, round(target_width * factor)),
+                max(1, round(target_height * factor)),
+            )
             return ImageOps.fit(
                 image,
-                (target_width, target_height),
+                output_size,
                 method=Image.Resampling.LANCZOS,
-                centering=(0.5, 0.5),
+                centering=gravity.centering,
             )
         scale = min(target_width / src_width, target_height / src_height)
     elif target_width is not None:
@@ -82,6 +109,9 @@ def _resize_pixels(
     else:
         assert target_height is not None
         scale = target_height / src_height
+
+    if no_upscale:
+        scale = min(scale, 1.0)
 
     new_size = (
         max(1, round(src_width * scale)),
@@ -99,8 +129,20 @@ def resize_image(
     mode: ResizeMode = ResizeMode.CONTAIN,
     width: int | None = None,
     height: int | None = None,
+    quality: int | None = None,
+    lossless: bool = False,
+    no_upscale: bool = False,
+    gravity: ResizeGravity = ResizeGravity.CENTER,
+    root_dir: Path | None = None,
 ) -> ImageResult:
-    validate_resize_options(preset=preset, width=width, height=height)
+    validate_resize_options(
+        preset=preset,
+        width=width,
+        height=height,
+        mode=mode,
+        gravity=gravity,
+    )
+    validate_quality(quality)
 
     try:
         with checked_image(path) as image:
@@ -112,6 +154,7 @@ def resize_image(
                         force=force,
                         output_dir=output_dir,
                         suffix=suffix,
+                        root_dir=root_dir,
                     )
                 except ImageSkippedError as err:
                     return ImageResult(
@@ -124,13 +167,12 @@ def resize_image(
             save_format = image.format or path.suffix.lstrip(".").upper()
             save_params: dict = {}
             if save_format == "JPEG":
-                if quantization := getattr(image, "quantization", None):
-                    save_params["qtables"] = quantization
-                sampling = JpegImagePlugin.get_sampling(image)
-                if sampling in (0, 1, 2):
-                    save_params["subsampling"] = sampling
-                if "qtables" not in save_params:
-                    save_params.update({"quality": 95, "subsampling": 0})
+                if quality is None:
+                    preserve_jpeg_quality(image, save_params)
+                else:
+                    sampling = JpegImagePlugin.get_sampling(image)
+                    if sampling in (0, 1, 2):
+                        save_params["subsampling"] = sampling
 
             image = ImageOps.exif_transpose(image)
             dimensions_before = image.size
@@ -139,6 +181,12 @@ def resize_image(
                 save_params["icc_profile"] = icc
             if exif := image.info.get("exif"):
                 save_params["exif"] = exif
+            apply_quality_params(
+                save_params,
+                save_format,
+                quality=quality,
+                lossless=lossless,
+            )
 
             resized = _resize_pixels(
                 image,
@@ -146,6 +194,8 @@ def resize_image(
                 mode=mode,
                 width=width,
                 height=height,
+                no_upscale=no_upscale,
+                gravity=gravity,
             )
             output_path.parent.mkdir(parents=True, exist_ok=True)
             resized.save(output_path, format=save_format, **save_params)
@@ -173,8 +223,22 @@ def resize_directory(
     width: int | None = None,
     height: int | None = None,
     on_progress: Callable[[ImageResult], None] | None = None,
+    quality: int | None = None,
+    lossless: bool = False,
+    no_upscale: bool = False,
+    gravity: ResizeGravity = ResizeGravity.CENTER,
+    root_dir: Path | None = None,
+    jobs: int | None = None,
 ) -> FolderResult:
-    validate_resize_options(preset=preset, width=width, height=height)
+    validate_resize_options(
+        preset=preset,
+        width=width,
+        height=height,
+        mode=mode,
+        gravity=gravity,
+    )
+    validate_quality(quality)
+    validate_jobs(jobs)
     suffix = resize_output_suffix(preset=preset, width=width, height=height)
 
     reserved: set[Path] = set()
@@ -189,6 +253,7 @@ def resize_directory(
                 reserved=reserved,
                 output_dir=output_dir,
                 suffix=suffix,
+                root_dir=root_dir,
             )
             reserved.add(output_path)
             planned.append((path, output_path))
@@ -202,7 +267,7 @@ def resize_directory(
             if on_progress is not None:
                 on_progress(result)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=jobs) as executor:
         tasks = [
             executor.submit(
                 resize_image,
@@ -213,6 +278,10 @@ def resize_directory(
                 mode=mode,
                 width=width,
                 height=height,
+                quality=quality,
+                lossless=lossless,
+                no_upscale=no_upscale,
+                gravity=gravity,
             )
             for path, output_path in planned
         ]

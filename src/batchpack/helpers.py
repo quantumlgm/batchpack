@@ -2,13 +2,28 @@ from pathlib import Path
 
 import typer
 
-from batchpack.exceptions import EmptyDirectoryError, ImageSkippedError
+from batchpack.exceptions import (
+    EmptyDirectoryError,
+    ImageSkippedError,
+    InvalidJobsError,
+    InvalidQualityError,
+)
 from batchpack.types import (
     OptimizePreset,
     ResizePreset,
     SupportedExtension,
     TargetFormat,
 )
+
+
+def validate_quality(quality: int | None) -> None:
+    if quality is not None and not 1 <= quality <= 100:
+        raise InvalidQualityError()
+
+
+def validate_jobs(jobs: int | None) -> None:
+    if jobs is not None and jobs < 1:
+        raise InvalidJobsError()
 
 
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
@@ -39,8 +54,18 @@ def resolve_output_path(
     force: bool = False,
     reserved: set[Path] | None = None,
     suffix: str | None = None,
+    root_dir: Path | None = None,
 ) -> Path:
-    base_dir = output_dir if output_dir is not None else path.parent
+    if output_dir is not None:
+        base_dir = output_dir
+        if root_dir is not None:
+            try:
+                relative_parent = path.resolve().relative_to(root_dir.resolve()).parent
+            except ValueError:
+                relative_parent = Path()
+            base_dir = output_dir / relative_parent
+    else:
+        base_dir = path.parent
 
     if isinstance(mode, TargetFormat):
         if TargetFormat(path.suffix) == mode:

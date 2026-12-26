@@ -8,15 +8,30 @@ from batchpack.core.resize import (
     resize_output_suffix,
     validate_resize_options,
 )
-from batchpack.display import exit_with_error, print_result, track_progress
+from batchpack.display import (
+    exit_with_error,
+    print_json,
+    print_result,
+    track_progress,
+)
 from batchpack.exceptions import BatchpackError
-from batchpack.helpers import collect_paths, validate_input_path
+from batchpack.helpers import (
+    collect_paths,
+    validate_input_path,
+    validate_jobs,
+    validate_quality,
+)
 from batchpack.types import (
     ForceParam,
     ImageStatus,
+    JobsParam,
+    JsonParam,
+    LosslessParam,
     OutputDirParam,
     PathParam,
+    QualityParam,
     RecursiveParam,
+    ResizeGravity,
     ResizeMode,
     ResizePreset,
 )
@@ -42,11 +57,31 @@ def resize_command(
         int | None,
         typer.Option("--height", "-H", help="Target height in pixels."),
     ] = None,
+    quality: QualityParam = None,
+    lossless: LosslessParam = False,
+    no_upscale: Annotated[
+        bool,
+        typer.Option("--no-upscale", help="Do not enlarge images."),
+    ] = False,
+    gravity: Annotated[
+        ResizeGravity,
+        typer.Option("--gravity", help="Crop anchor for cover mode."),
+    ] = ResizeGravity.CENTER,
+    jobs: JobsParam = None,
+    as_json: JsonParam = False,
 ) -> None:
     try:
-        validate_resize_options(preset=preset, width=width, height=height)
+        validate_resize_options(
+            preset=preset,
+            width=width,
+            height=height,
+            mode=mode,
+            gravity=gravity,
+        )
+        validate_quality(quality)
+        validate_jobs(jobs)
     except BatchpackError as error:
-        exit_with_error(error)
+        exit_with_error(error, as_json=as_json)
 
     suffix = resize_output_suffix(preset=preset, width=width, height=height)
 
@@ -65,8 +100,15 @@ def resize_command(
             mode=mode,
             width=width,
             height=height,
+            quality=quality,
+            lossless=lossless,
+            no_upscale=no_upscale,
+            gravity=gravity,
         )
-        print_result(result, action_label="Resized")
+        if as_json:
+            print_json(result)
+        else:
+            print_result(result, action_label="Resized")
         if result.status is ImageStatus.ERROR:
             raise typer.Exit(code=1)
 
@@ -74,8 +116,8 @@ def resize_command(
         try:
             paths = collect_paths(path=path, recursive=recursive)
         except BatchpackError as error:
-            exit_with_error(error)
-        with track_progress(total=len(paths)) as on_progress:
+            exit_with_error(error, as_json=as_json)
+        if as_json:
             result = resize_directory(
                 paths=paths,
                 output_dir=output_dir,
@@ -84,8 +126,32 @@ def resize_command(
                 mode=mode,
                 width=width,
                 height=height,
-                on_progress=on_progress,
+                quality=quality,
+                lossless=lossless,
+                no_upscale=no_upscale,
+                gravity=gravity,
+                root_dir=path,
+                jobs=jobs,
             )
-        print_result(result)
+            print_json(result)
+        else:
+            with track_progress(total=len(paths)) as on_progress:
+                result = resize_directory(
+                    paths=paths,
+                    output_dir=output_dir,
+                    force=force,
+                    preset=preset,
+                    mode=mode,
+                    width=width,
+                    height=height,
+                    on_progress=on_progress,
+                    quality=quality,
+                    lossless=lossless,
+                    no_upscale=no_upscale,
+                    gravity=gravity,
+                    root_dir=path,
+                    jobs=jobs,
+                )
+            print_result(result)
         if result.error_count > 0:
             raise typer.Exit(code=1)

@@ -88,6 +88,25 @@ class ResizeMode(StrEnum):
     STRETCH = "stretch"
 
 
+class ResizeGravity(StrEnum):
+    CENTER = "center"
+    TOP = "top"
+    BOTTOM = "bottom"
+    LEFT = "left"
+    RIGHT = "right"
+
+    @property
+    def centering(self) -> tuple[float, float]:
+        mapping: dict[ResizeGravity, tuple[float, float]] = {
+            ResizeGravity.CENTER: (0.5, 0.5),
+            ResizeGravity.TOP: (0.5, 0.0),
+            ResizeGravity.BOTTOM: (0.5, 1.0),
+            ResizeGravity.LEFT: (0.0, 0.5),
+            ResizeGravity.RIGHT: (1.0, 0.5),
+        }
+        return mapping[self]
+
+
 PathParam = Annotated[
     Path,
     typer.Argument(
@@ -119,6 +138,26 @@ OutputDirParam = Annotated[
         file_okay=False,
         dir_okay=True,
     ),
+]
+
+QualityParam = Annotated[
+    int | None,
+    typer.Option("--quality", help="Output quality from 1 to 100."),
+]
+
+LosslessParam = Annotated[
+    bool,
+    typer.Option("--lossless", help="Use lossless encoding (WebP, PNG, AVIF)."),
+]
+
+JobsParam = Annotated[
+    int | None,
+    typer.Option("--jobs", "-j", help="Number of worker processes."),
+]
+
+JsonParam = Annotated[
+    bool,
+    typer.Option("--json", help="Output result as JSON."),
 ]
 
 

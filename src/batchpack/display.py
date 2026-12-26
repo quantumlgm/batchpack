@@ -1,5 +1,7 @@
+import json
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import asdict, is_dataclass
 from datetime import datetime
 from typing import NoReturn
 
@@ -151,8 +153,18 @@ def print_result(
             console.print(f"[muted]{result.details}[/muted]")
 
 
-def exit_with_error(error: BatchpackError) -> NoReturn:
-    err_console.print(f"[error]Error:[/error] {error}")
+def print_json(value: object) -> None:
+    payload = (
+        asdict(value) if is_dataclass(value) and not isinstance(value, type) else value
+    )
+    console.print_json(json.dumps(payload, default=str))
+
+
+def exit_with_error(error: BatchpackError, as_json: bool = False) -> NoReturn:
+    if as_json:
+        print_json({"error": str(error)})
+    else:
+        err_console.print(f"[error]Error:[/error] {error}")
     raise typer.Exit(code=1) from error
 
 

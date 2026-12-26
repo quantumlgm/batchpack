@@ -1,12 +1,10 @@
-import json
-from dataclasses import asdict
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from batchpack.core.inspect import inspect_image
-from batchpack.display import console, exit_with_error, print_inspect
+from batchpack.display import exit_with_error, print_inspect, print_json
 from batchpack.exceptions import BatchpackError
 
 
@@ -30,10 +28,10 @@ def inspect_command(
     try:
         info = inspect_image(path=path)
     except BatchpackError as error:
-        exit_with_error(error)
+        exit_with_error(error, as_json=as_json)
 
     if as_json:
-        console.print_json(json.dumps(asdict(info), default=str))
+        print_json(info)
         return
 
     print_inspect(show_exif=show_exif, info=info)
