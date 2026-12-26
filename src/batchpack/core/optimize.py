@@ -6,8 +6,16 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from batchpack.core.checks import checked_image
+from batchpack.core.encoding import (
+    apply_quality_params,
+    validate_lossless,
+)
 from batchpack.exceptions import BatchpackError, ImageSkippedError
-from batchpack.helpers import resolve_output_path
+from batchpack.helpers import (
+    resolve_output_path,
+    validate_jobs,
+    validate_quality,
+)
 from batchpack.types import (
     FolderResult,
     ImageResult,
@@ -23,13 +31,21 @@ def optimize_image(
     force: bool = False,
     output_dir: Path | None = None,
     output_path: Path | None = None,
+    quality: int | None = None,
+    lossless: bool = False,
+    root_dir: Path | None = None,
 ) -> ImageResult:
+    validate_quality(quality)
     try:
         with checked_image(path) as image:
             if output_path is None:
                 try:
                     output_path = resolve_output_path(
-                        path=path, mode=preset, force=force, output_dir=output_dir
+                        path=path,
+                        mode=preset,
+                        force=force,
+                        output_dir=output_dir,
+                        root_dir=root_dir,
                     )
                 except ImageSkippedError as err:
                     return ImageResult(
@@ -41,13 +57,18 @@ def optimize_image(
             params: dict = {}
             ext = path.suffix.lower()
             save_format = image.format or ext.lstrip(".").upper()
+            validate_lossless(lossless, save_format)
             image = ImageOps.exif_transpose(image)
             metadata = {
                 key: image.info[key]
                 for key in ("icc_profile", "exif")
                 if key in image.info
             }
-            if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
+            if ext in [
+                SupportedExtension.JPEG,
+                SupportedExtension.JPG,
+                SupportedExtension.JFIF,
+            ]:
                 params = {"optimize": True, "progressive": True}
 
                 if preset == OptimizePreset.GENTLY:
@@ -63,7 +84,7 @@ def optimize_image(
                 elif preset == OptimizePreset.HARD:
                     params["compress_level"] = 7
                 elif preset == OptimizePreset.EXTRA:
-                    if image.mode != "P":
+                    if not lossless and image.mode != "P":
                         image = image.quantize(
                             colors=256, method=Image.Quantize.FASTOCTREE
                         )
@@ -125,6 +146,12 @@ def optimize_image(
                         )
                     params["sizes"] = [(128, 128), (64, 64), (32, 32), (16, 16)]
 
+            apply_quality_params(
+                params,
+                save_format,
+                quality=quality,
+                lossless=lossless,
+            )
             for key, value in metadata.items():
                 params.setdefault(key, value)
             buf = io.BytesIO()
@@ -159,7 +186,13 @@ def optimize_directory(
     force: bool = False,
     output_dir: Path | None = None,
     on_progress: Callable[[ImageResult], None] | None = None,
+    quality: int | None = None,
+    lossless: bool = False,
+    root_dir: Path | None = None,
+    jobs: int | None = None,
 ) -> FolderResult:
+    validate_quality(quality)
+    validate_jobs(jobs)
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
     results: list[ImageResult] = []
@@ -172,6 +205,7 @@ def optimize_directory(
                 force=force,
                 reserved=reserved,
                 output_dir=output_dir,
+                root_dir=root_dir,
             )
             reserved.add(output_path)
             planned.append((path, output_path))
@@ -183,7 +217,7 @@ def optimize_directory(
             if on_progress is not None:
                 on_progress(result)
 
-    with ProcessPoolExecutor() as executor:
+    with ProcessPoolExecutor(max_workers=jobs) as executor:
         tasks = [
             executor.submit(
                 optimize_image,
@@ -191,6 +225,8 @@ def optimize_directory(
                 preset=preset,
                 force=force,
                 output_path=output_path,
+                quality=quality,
+                lossless=lossless,
             )
             for path, output_path in planned
         ]

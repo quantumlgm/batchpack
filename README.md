@@ -12,7 +12,7 @@
 [![Status](https://img.shields.io/badge/status-in%20development-orange)](https://github.com/quantumlgm/batchpack)
 [![Last Commit](https://img.shields.io/github/last-commit/quantumlgm/batchpack)](https://github.com/quantumlgm/batchpack/commits/main)
 
-**batchpack** (`bp`) is a fast, UX-focused CLI utility for batch image processing. It works out of the box with sensible defaults while giving you clean control over target formats, compression presets, and output directories.
+**batchpack** (`bp`) is a fast, UX-focused CLI utility for batch image processing. It works out of the box with sensible defaults while giving you clean control over target formats, compression presets, quality settings, output directories, and parallel processing.
 
 > **Documentation:** Full guides, command references, and usage examples are available in the **[Batchpack Documentation](https://quantumlgm.github.io/batchpack/)**
 
@@ -20,10 +20,11 @@
 
 ## Features
 
-- **Zero-friction UX** — clean terminal output, progress tracking, and intuitive commands without complex flags to memorize.
-- **Batch-first workflow** — process single files or recursively traverse entire directories in parallel.
-- **Smart presets and flexible control** — use built-in compression presets for quick results, choose target formats and output directories, and control file overwriting with `--force`.
-- **Broad format support** — work seamlessly with `jpeg`, `png`, `webp`, `avif`, `ico`, `bmp`, and `tiff`.
+- **Zero-friction UX** — clean terminal output, progress tracking, machine-readable `--json` output, and intuitive commands without complex flags to memorize.
+- **Batch-first workflow** — process single files or recursively traverse entire directories in parallel with `--jobs`, preserving relative subfolder structure when writing to an output directory.
+- **Smart presets and flexible control** — use built-in compression presets for quick results, choose target formats and output directories, set `--quality 1–100` or `--lossless`, and control file overwriting with `--force`.
+- **Broad format support** — work seamlessly with `jpeg`, `png`, `webp`, `avif`, `gif`, `ico`, `bmp`, and `tiff`, including `.jpg`/`.jfif`/`.tif` aliases and animated GIF/WebP/AVIF resizing.
+- **Powerful resize and cleanup tools** — resize with presets, crop gravity, no-upscale mode, on-the-fly format conversion, and strip metadata while optionally keeping ICC profiles or `--strip-icc`; inspect both single files and directories.
 
 ## Installation
 

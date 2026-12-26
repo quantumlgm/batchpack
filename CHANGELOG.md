@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog,
 and this project adheres to Semantic Versioning.
 
+ - 2026-12-26
+
+
+Added
+
+• Output folder structure preservation for batch commands: when `-r` and `-o` are used together, relative subdirectories are mirrored in the output directory (`convert`, `optimize`, `clear`, `resize`).
+• `--quality 1–100` option for `convert`, `optimize`, and `resize`.
+• `--lossless` option for lossless WebP and AVIF output and lossless PNG optimization (`convert`, `optimize`, `resize`).
+• `--jobs` / `-j` option to control the number of worker processes for directory processing.
+• `--json` option for machine-readable output in `convert`, `optimize`, `clear`, and `resize`; errors are returned as JSON when enabled.
+• Resize options: `--no-upscale`, `--gravity` (`center`, `top`, `bottom`, `left`, `right`) for cover cropping, and `--format` to resize and convert in one command.
+• Animated GIF, WebP, and AVIF resize support with preserved frame durations and loop metadata.
+• Directory inspection in `bp inspect` with `--recursive`, summary of files/formats, problem file listing, and exit code `1` when problems are found.
+• `bp clear --strip-icc` option to remove embedded color profiles.
+• Support for `.tif`, `.jfif`, and `.gif` input files, `jpg`/`jfif`/`tif` format aliases, and GIF as a target format.
+
+Changed
+
+• Directory commands now process images in deterministic sorted order.
+• `bp inspect` reports dimensions corrected for EXIF orientation.
+• `bp clear` preserves ICC profiles by default and removes them only with `--strip-icc`.
+• Python version is pinned to 3.12.
+
+Fixed
+
+• Image validation now decodes each file once and maps I/O/decoding failures to proper CLI errors instead of unhandled tracebacks.
+• `bp clear` and `bp resize` preserve JPEG quantization tables and chroma subsampling instead of re-encoding with fixed quality settings.
+• Bilingual documentation (EN/RU) updated for all new options and behavior.
+
  - 2026-12-23
 
 

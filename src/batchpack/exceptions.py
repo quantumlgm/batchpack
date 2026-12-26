@@ -40,3 +40,15 @@ class EmptyDirectoryError(BatchpackError):
 
 class InvalidResizeOptionsError(BatchpackError):
     hint = "Specify either a preset or --width / --height, not both."
+
+
+class InvalidQualityError(BatchpackError):
+    hint = "Quality must be between 1 and 100."
+
+
+class InvalidJobsError(BatchpackError):
+    hint = "--jobs must be greater than 0."
+
+
+class UnsupportedLosslessError(BatchpackError):
+    hint = "Lossless mode is only supported for WebP, PNG, and AVIF."

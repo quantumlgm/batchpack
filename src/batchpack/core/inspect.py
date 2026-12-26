@@ -5,7 +5,14 @@ from PIL.ExifTags import IFD, TAGS, Base
 
 from batchpack.core.checks import checked_image
 from batchpack.exceptions import BatchpackError, CorruptedImageError
-from batchpack.types import ExifSummary, InspectResult
+from batchpack.helpers import collect_paths
+from batchpack.types import (
+    ExifSummary,
+    ImageStatus,
+    InspectDirectoryResult,
+    InspectEntry,
+    InspectResult,
+)
 
 
 def inspect_image(
@@ -14,9 +21,14 @@ def inspect_image(
     try:
         with checked_image(path) as image:
             stat = path.stat()
-            width, height = image.size
-            gcd = math.gcd(width, height)
+            stored_width, stored_height = image.size
             exif = image.getexif()
+            orientation = exif.get(Base.Orientation)
+            if orientation in (5, 6, 7, 8):
+                width, height = stored_height, stored_width
+            else:
+                width, height = stored_width, stored_height
+            gcd = math.gcd(width, height)
             exif_ifd = exif.get_ifd(IFD.Exif)
             gps_ifd = exif.get_ifd(IFD.GPSInfo)
             raw_tags = {
@@ -24,7 +36,7 @@ def inspect_image(
                 for tag_id, val in {**exif, **exif_ifd}.items()
             }
             exif_summary = ExifSummary(
-                orientation=exif.get(Base.Orientation),
+                orientation=orientation,
                 make=exif.get(Base.Make),
                 model=exif.get(Base.Model),
                 software=exif.get(Base.Software),
@@ -56,3 +68,45 @@ def inspect_image(
         raise
     except OSError as err:
         raise CorruptedImageError() from err
+
+
+def inspect_directory(path: Path, recursive: bool = False) -> InspectDirectoryResult:
+    paths = collect_paths(path, recursive=recursive)
+    entries: list[InspectEntry] = []
+    formats: dict[str, int] = {}
+    total_bytes = 0
+    valid_files = 0
+
+    for image_path in paths:
+        try:
+            info = inspect_image(image_path)
+        except BatchpackError as error:
+            entries.append(
+                InspectEntry(
+                    path=image_path.resolve(),
+                    status=ImageStatus.ERROR,
+                    error=str(error),
+                )
+            )
+            continue
+        valid_files += 1
+        total_bytes += info.size_bytes
+        formats[info.format] = formats.get(info.format, 0) + 1
+        entries.append(
+            InspectEntry(
+                path=info.full_path,
+                status=ImageStatus.SUCCESS,
+                info=info,
+            )
+        )
+
+    return InspectDirectoryResult(
+        directory=path.resolve(),
+        recursive=recursive,
+        total_files=len(paths),
+        valid_files=valid_files,
+        error_files=len(paths) - valid_files,
+        total_bytes=total_bytes,
+        formats=dict(sorted(formats.items())),
+        entries=entries,
+    )

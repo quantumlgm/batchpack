@@ -1,8 +1,12 @@
+import json
 import random
 from pathlib import Path
 
+import pytest
 from PIL import ExifTags, Image, JpegImagePlugin
+from typer.testing import CliRunner
 
+from batchpack.cli import app
 from batchpack.core.clear import clear_directory, clear_image
 from batchpack.types import ImageStatus
 
@@ -107,3 +111,73 @@ def test_clear_directory_returns_results_sorted(tmp_path: Path) -> None:
         "c.png",
     ]
     assert result.success_count == 3
+
+
+def test_clear_preserves_or_strips_icc_profile(tmp_path: Path) -> None:
+    source = tmp_path / "profile.jpg"
+    Image.new("RGB", (16, 16), "red").save(
+        source, format="JPEG", icc_profile=b"fake-icc-profile"
+    )
+
+    kept = clear_image(path=source, output_path=tmp_path / "kept.jpg")
+    assert kept.status is ImageStatus.SUCCESS
+    assert kept.output is not None
+    with Image.open(kept.output) as image:
+        assert image.info.get("icc_profile") == b"fake-icc-profile"
+
+    stripped = clear_image(
+        path=source, output_path=tmp_path / "stripped.jpg", strip_icc=True
+    )
+    assert stripped.status is ImageStatus.SUCCESS
+    assert stripped.output is not None
+    with Image.open(stripped.output) as image:
+        assert "icc_profile" not in image.info
+
+    output_dir = tmp_path / "out"
+    folder = clear_directory(
+        paths=[source], output_dir=output_dir, strip_icc=True, force=True
+    )
+    assert folder.success_count == 1
+    assert folder.details is not None
+    assert "ICC" in folder.details
+    output = folder.results[0].output
+    assert output is not None
+    with Image.open(output) as image:
+        assert "icc_profile" not in image.info
+
+
+def test_clear_cli_strip_icc(tmp_path: Path) -> None:
+    source = tmp_path / "profile.jpg"
+    Image.new("RGB", (16, 16), "red").save(
+        source, format="JPEG", icc_profile=b"fake-icc-profile"
+    )
+
+    result = CliRunner().invoke(
+        app, ["clear", str(source), "--strip-icc", "--force", "--json"]
+    )
+
+    assert result.exit_code == 0
+    payload = json.loads(result.output)
+    with Image.open(payload["output"]) as image:
+        assert "icc_profile" not in image.info
+
+
+@pytest.mark.parametrize(
+    ("suffix", "image_format"),
+    [
+        (".webp", "WEBP"),
+        (".avif", "AVIF"),
+        (".ico", "ICO"),
+        (".tiff", "TIFF"),
+    ],
+)
+def test_clear_real_formats(tmp_path: Path, suffix: str, image_format: str) -> None:
+    source = tmp_path / f"sample{suffix}"
+    Image.new("RGB", (32, 32), (10, 120, 230)).save(source, format=image_format)
+
+    cleared = clear_image(source, force=True)
+    assert cleared.status is ImageStatus.SUCCESS
+    assert cleared.output is not None
+    with Image.open(cleared.output) as image:
+        assert image.format == image_format
+        assert image.size == (32, 32)
