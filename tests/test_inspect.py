@@ -1,4 +1,8 @@
 from pathlib import Path
+from typing import Any
+
+import pytest
+from PIL import Image
 
 from batchpack.core.inspect import inspect_image
 
@@ -27,3 +31,20 @@ def test_inspect_image_reads_exif_summary(exif_jpeg: Path) -> None:
     assert info.exif.date_taken == "2024:05:06 07:08:09"
     assert info.exif.tags_count > 0
     assert "Make" in info.exif.raw_tags
+
+
+def test_inspect_image_opens_file_once(
+    monkeypatch: pytest.MonkeyPatch, png_image: Path
+) -> None:
+    opened: list[Any] = []
+    original_open = Image.open
+
+    def counting_open(*args: Any, **kwargs: Any) -> Image.Image:
+        opened.append(args[0])
+        return original_open(*args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", counting_open)
+
+    inspect_image(path=png_image)
+
+    assert opened == [png_image]

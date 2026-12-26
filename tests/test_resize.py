@@ -2,7 +2,7 @@ import random
 from pathlib import Path
 
 import pytest
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, JpegImagePlugin
 from typer.testing import CliRunner
 
 from batchpack.cli import app
@@ -149,7 +149,7 @@ def test_resize_requires_target(png_image: Path) -> None:
 
 def test_resize_directory_processes_batch(tmp_path: Path) -> None:
     paths = []
-    for name in ("one.png", "two.png"):
+    for name in ("two.png", "one.png"):
         path = tmp_path / name
         Image.new("RGB", (64, 32), "red").save(path, format="PNG")
         paths.append(path)
@@ -162,8 +162,35 @@ def test_resize_directory_processes_batch(tmp_path: Path) -> None:
 
     assert result.success_count == 2
     assert result.error_count == 0
+    assert [item.path.name for item in result.results] == ["one.png", "two.png"]
     assert (tmp_path / "out" / "one_w32.png").exists()
     assert (tmp_path / "out" / "two_w32.png").exists()
+
+
+def test_resize_preserves_jpeg_quality(tmp_path: Path) -> None:
+    path = tmp_path / "photo.jpg"
+    pixels = random.Random(7).randbytes(96 * 64 * 3)  # noqa: S311
+    Image.frombytes("RGB", (96, 64), pixels).save(
+        path,
+        format="JPEG",
+        quality=70,
+        subsampling=1,
+    )
+    with Image.open(path) as source:
+        source_qtables = getattr(source, "quantization", None)
+        source_sampling = JpegImagePlugin.get_sampling(source)
+    assert source_qtables is not None
+
+    result = resize_image(path=path, width=48)
+
+    assert result.status is ImageStatus.SUCCESS
+    assert result.output is not None
+    assert result.dimensions_before == (96, 64)
+    assert result.dimensions_after == (48, 32)
+    with Image.open(result.output) as resized:
+        assert resized.size == (48, 32)
+        assert getattr(resized, "quantization", None) == source_qtables
+        assert JpegImagePlugin.get_sampling(resized) == source_sampling
 
 
 def test_resize_cli(png_image: Path) -> None:

@@ -1,14 +1,11 @@
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from batchpack.core.checks import image_check
-from batchpack.exceptions import (
-    BatchpackError,
-    ImageSkippedError,
-)
+from batchpack.core.checks import checked_image
+from batchpack.exceptions import BatchpackError, ImageSkippedError
 from batchpack.helpers import resolve_output_path
 from batchpack.types import FolderResult, ImageResult, ImageStatus, TargetFormat
 
@@ -21,43 +18,63 @@ def convert_image(
     output_path: Path | None = None,
 ) -> ImageResult:
     try:
-        image_check(path=path)
-    except (BatchpackError, OSError) as err:
-        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
+        with checked_image(path) as image:
+            if output_path is None:
+                try:
+                    output_path = resolve_output_path(
+                        path=path,
+                        mode=target_format,
+                        output_dir=output_dir,
+                        force=force,
+                    )
+                except ImageSkippedError as err:
+                    return ImageResult(
+                        path=path,
+                        status=ImageStatus.SKIPPED,
+                        details=str(err),
+                    )
 
-    if output_path is None:
-        try:
-            output_path = resolve_output_path(
-                path=path, mode=target_format, output_dir=output_dir, force=force
-            )
-        except ImageSkippedError as err:
-            return ImageResult(
-                path=path,
-                status=ImageStatus.SKIPPED,
-                details=str(err),
-            )
+            bytes_before = path.stat().st_size
+            image = ImageOps.exif_transpose(image)
+            save_params: dict = {}
+            if icc := image.info.get("icc_profile"):
+                save_params["icc_profile"] = icc
+            if exif := image.info.get("exif"):
+                save_params["exif"] = exif
 
-    bytes_before = path.stat().st_size
-    with Image.open(path) as image:
-        image = ImageOps.exif_transpose(image)
-        save_params: dict = {}
-        if icc := image.info.get("icc_profile"):
-            save_params["icc_profile"] = icc
-        if exif := image.info.get("exif"):
-            save_params["exif"] = exif
+            if target_format in (
+                TargetFormat.JPEG,
+                TargetFormat.BMP,
+            ) and image.mode in (
+                "RGBA",
+                "LA",
+                "P",
+            ):
+                image = image.convert("RGBA")
 
-        if target_format in (TargetFormat.JPEG, TargetFormat.BMP) and image.mode in (
-            "RGBA",
-            "LA",
-            "P",
-        ):
-            image = image.convert("RGBA")
+                background = Image.new("RGB", image.size, (255, 255, 255))
+                background.paste(image, mask=image.split()[-1])
+                background.save(
+                    output_path, format=target_format.upper(), **save_params
+                )
 
-            background = Image.new("RGB", image.size, (255, 255, 255))
-            background.paste(image, mask=image.split()[-1])
-            background.save(output_path, format=target_format.upper(), **save_params)
+                bytes_after = output_path.stat().st_size
+                return ImageResult(
+                    status=ImageStatus.SUCCESS,
+                    output=output_path,
+                    path=path,
+                    bytes_before=bytes_before,
+                    bytes_after=bytes_after,
+                )
 
+            if target_format == TargetFormat.ICO:
+                image.thumbnail((256, 256))
+            if image.mode == "CMYK":
+                image = image.convert("RGB")
+
+            image.save(output_path, format=target_format.upper(), **save_params)
             bytes_after = output_path.stat().st_size
+
             return ImageResult(
                 status=ImageStatus.SUCCESS,
                 output=output_path,
@@ -65,22 +82,8 @@ def convert_image(
                 bytes_before=bytes_before,
                 bytes_after=bytes_after,
             )
-
-        if target_format == TargetFormat.ICO:
-            image.thumbnail((256, 256))
-        if image.mode == "CMYK":
-            image = image.convert("RGB")
-
-        image.save(output_path, format=target_format.upper(), **save_params)
-        bytes_after = output_path.stat().st_size
-
-    return ImageResult(
-        status=ImageStatus.SUCCESS,
-        output=output_path,
-        path=path,
-        bytes_before=bytes_before,
-        bytes_after=bytes_after,
-    )
+    except (BatchpackError, OSError) as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
 
 def convert_directory(
@@ -94,7 +97,7 @@ def convert_directory(
     planned: list[tuple[Path, Path]] = []
     results: list[ImageResult] = []
 
-    for path in paths:
+    for path in sorted(paths, key=str):
         try:
             output_path = resolve_output_path(
                 path=path,
@@ -124,12 +127,13 @@ def convert_directory(
             )
             for path, output_path in planned
         ]
-        for task in as_completed(tasks):
+        for task in tasks:
             result = task.result()
             results.append(result)
             if on_progress is not None:
                 on_progress(result)
 
+    results.sort(key=lambda result: str(result.path))
     return FolderResult(
         action_label="Converted",
         results=results,
