@@ -14,13 +14,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up uv
         uses: astral-sh/setup-uv@v5
 
       - name: Set up Python
         run: uv python install 3.12
+
+      - name: Run Ruff check
+        run: uv run ruff check .
+
+      - name: Run Ruff check formatting
+        run: uv run ruff format --check .
+
+      - name: Run tests
+        run: uv run pytest tests
+
+      - name: Run pyright
+        run: uv run pyright
+
+      - name: Check package work
+        run: uv run bp --help
 
       - name: Build sdist and wheel
         run: uv build
