@@ -1,6 +1,6 @@
 [project]
 name = "batchpack"
-version = "0.2.0"
+version = "0.3.0"
 description = "CLI tool for batch image conversion, optimization, and metadata inspection"
 license = "GPL-3.0-only"
 keywords = [
