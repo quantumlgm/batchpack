@@ -64,7 +64,11 @@ def optimize_image(
                 for key in ("icc_profile", "exif")
                 if key in image.info
             }
-            if ext in [SupportedExtension.JPEG, SupportedExtension.JPG]:
+            if ext in [
+                SupportedExtension.JPEG,
+                SupportedExtension.JPG,
+                SupportedExtension.JFIF,
+            ]:
                 params = {"optimize": True, "progressive": True}
 
                 if preset == OptimizePreset.GENTLY:

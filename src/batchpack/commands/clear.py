@@ -36,6 +36,10 @@ def clear_command(
     keep_camera: Annotated[
         bool, typer.Option("--camera", help="Keep camera and lens info.")
     ] = False,
+    strip_icc: Annotated[
+        bool,
+        typer.Option("--strip-icc", help="Remove embedded color profile."),
+    ] = False,
     jobs: JobsParam = None,
     as_json: JsonParam = False,
 ) -> None:
@@ -53,6 +57,7 @@ def clear_command(
             keep_geo=keep_geo,
             keep_date=keep_date,
             keep_camera=keep_camera,
+            strip_icc=strip_icc,
         )
         if as_json:
             print_json(result)
@@ -74,6 +79,7 @@ def clear_command(
                 keep_geo=keep_geo,
                 keep_date=keep_date,
                 keep_camera=keep_camera,
+                strip_icc=strip_icc,
                 root_dir=path,
                 jobs=jobs,
             )
@@ -87,6 +93,7 @@ def clear_command(
                     keep_geo=keep_geo,
                     keep_date=keep_date,
                     keep_camera=keep_camera,
+                    strip_icc=strip_icc,
                     on_progress=on_progress,
                     root_dir=path,
                     jobs=jobs,

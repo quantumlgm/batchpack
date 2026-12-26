@@ -23,7 +23,10 @@ from batchpack.types import (
     ResizeGravity,
     ResizeMode,
     ResizePreset,
+    TargetFormat,
 )
+
+ANIMATED_FORMATS = {"GIF", "WEBP", "AVIF"}
 
 
 def validate_resize_options(
@@ -120,6 +123,90 @@ def _resize_pixels(
     return image.resize(new_size, Image.Resampling.LANCZOS)
 
 
+def _to_resizable_frame(frame: Image.Image) -> Image.Image:
+    if frame.mode in ("RGB", "RGBA", "L"):
+        return frame
+    if frame.mode in ("P", "LA", "PA") or "transparency" in frame.info:
+        return frame.convert("RGBA")
+    return frame.convert("RGB")
+
+
+def _prepare_output_frame(
+    frame: Image.Image, target_format: TargetFormat | None
+) -> Image.Image:
+    if target_format in (TargetFormat.JPEG, TargetFormat.BMP) and (
+        frame.mode in ("RGBA", "LA", "P") or "transparency" in frame.info
+    ):
+        rgba = frame.convert("RGBA")
+        background = Image.new("RGB", rgba.size, (255, 255, 255))
+        background.paste(rgba, mask=rgba.split()[-1])
+        return background
+    if (
+        target_format
+        in (
+            TargetFormat.JPEG,
+            TargetFormat.BMP,
+            TargetFormat.ICO,
+        )
+        and frame.mode == "CMYK"
+    ):
+        return frame.convert("RGB")
+    return frame
+
+
+def _resize_animated(
+    image: Image.Image,
+    *,
+    preset: ResizePreset | None,
+    mode: ResizeMode,
+    width: int | None,
+    height: int | None,
+    no_upscale: bool,
+    gravity: ResizeGravity,
+    target_format: TargetFormat | None,
+) -> tuple[list[Image.Image], list[int], int | None]:
+    frames: list[Image.Image] = []
+    durations: list[int] = []
+    default_duration = int(image.info.get("duration", 0))
+    loop = image.info.get("loop")
+    for index in range(getattr(image, "n_frames", 1)):
+        image.seek(index)
+        image.load()
+        duration = int(image.info.get("duration", default_duration))
+        durations.append(duration)
+        frame = _to_resizable_frame(image.copy())
+        resized = _resize_pixels(
+            frame,
+            preset=preset,
+            mode=mode,
+            width=width,
+            height=height,
+            no_upscale=no_upscale,
+            gravity=gravity,
+        )
+        frames.append(_prepare_output_frame(resized, target_format))
+    return frames, durations, loop
+
+
+def _save_animated(
+    output_path: Path,
+    frames: list[Image.Image],
+    durations: list[int],
+    loop: int | None,
+    save_format: str,
+    save_params: dict,
+) -> None:
+    params = dict(save_params)
+    params.update(
+        save_all=True,
+        append_images=frames[1:],
+        duration=durations,
+    )
+    if loop is not None and save_format in ("GIF", "WEBP"):
+        params["loop"] = loop
+    frames[0].save(output_path, format=save_format, **params)
+
+
 def resize_image(
     path: Path,
     output_path: Path | None = None,
@@ -133,6 +220,7 @@ def resize_image(
     lossless: bool = False,
     no_upscale: bool = False,
     gravity: ResizeGravity = ResizeGravity.CENTER,
+    target_format: TargetFormat | None = None,
     root_dir: Path | None = None,
 ) -> ImageResult:
     validate_resize_options(
@@ -148,6 +236,9 @@ def resize_image(
         with checked_image(path) as image:
             if output_path is None:
                 suffix = resize_output_suffix(preset=preset, width=width, height=height)
+                extension = (
+                    f".{target_format.value}" if target_format is not None else None
+                )
                 try:
                     output_path = resolve_output_path(
                         path=path,
@@ -155,6 +246,7 @@ def resize_image(
                         output_dir=output_dir,
                         suffix=suffix,
                         root_dir=root_dir,
+                        extension=extension,
                     )
                 except ImageSkippedError as err:
                     return ImageResult(
@@ -164,15 +256,67 @@ def resize_image(
                     )
 
             bytes_before = path.stat().st_size
-            save_format = image.format or path.suffix.lstrip(".").upper()
+            source_format = image.format or path.suffix.lstrip(".").upper()
+            save_format = (
+                target_format.value.upper()
+                if target_format is not None
+                else source_format
+            )
             save_params: dict = {}
             if save_format == "JPEG":
                 if quality is None:
-                    preserve_jpeg_quality(image, save_params)
-                else:
+                    if source_format == "JPEG":
+                        preserve_jpeg_quality(image, save_params)
+                elif source_format == "JPEG":
                     sampling = JpegImagePlugin.get_sampling(image)
                     if sampling in (0, 1, 2):
                         save_params["subsampling"] = sampling
+
+            is_animated = bool(
+                getattr(image, "is_animated", False)
+                and getattr(image, "n_frames", 1) > 1
+            )
+            if is_animated and save_format in ANIMATED_FORMATS:
+                dimensions_before = image.size
+                if icc := image.info.get("icc_profile"):
+                    save_params["icc_profile"] = icc
+                if exif := image.info.get("exif"):
+                    save_params["exif"] = exif
+                apply_quality_params(
+                    save_params,
+                    save_format,
+                    quality=quality,
+                    lossless=lossless,
+                )
+                frames, durations, loop = _resize_animated(
+                    image,
+                    preset=preset,
+                    mode=mode,
+                    width=width,
+                    height=height,
+                    no_upscale=no_upscale,
+                    gravity=gravity,
+                    target_format=target_format,
+                )
+                output_path.parent.mkdir(parents=True, exist_ok=True)
+                _save_animated(
+                    output_path,
+                    frames,
+                    durations,
+                    loop,
+                    save_format,
+                    save_params,
+                )
+                bytes_after = output_path.stat().st_size
+                return ImageResult(
+                    path=path,
+                    output=output_path,
+                    status=ImageStatus.SUCCESS,
+                    bytes_before=bytes_before,
+                    bytes_after=bytes_after,
+                    dimensions_before=dimensions_before,
+                    dimensions_after=frames[0].size,
+                )
 
             image = ImageOps.exif_transpose(image)
             dimensions_before = image.size
@@ -197,6 +341,7 @@ def resize_image(
                 no_upscale=no_upscale,
                 gravity=gravity,
             )
+            resized = _prepare_output_frame(resized, target_format)
             output_path.parent.mkdir(parents=True, exist_ok=True)
             resized.save(output_path, format=save_format, **save_params)
             bytes_after = output_path.stat().st_size
@@ -227,6 +372,7 @@ def resize_directory(
     lossless: bool = False,
     no_upscale: bool = False,
     gravity: ResizeGravity = ResizeGravity.CENTER,
+    target_format: TargetFormat | None = None,
     root_dir: Path | None = None,
     jobs: int | None = None,
 ) -> FolderResult:
@@ -240,6 +386,7 @@ def resize_directory(
     validate_quality(quality)
     validate_jobs(jobs)
     suffix = resize_output_suffix(preset=preset, width=width, height=height)
+    extension = f".{target_format.value}" if target_format is not None else None
 
     reserved: set[Path] = set()
     planned: list[tuple[Path, Path]] = []
@@ -254,6 +401,7 @@ def resize_directory(
                 output_dir=output_dir,
                 suffix=suffix,
                 root_dir=root_dir,
+                extension=extension,
             )
             reserved.add(output_path)
             planned.append((path, output_path))
@@ -282,6 +430,7 @@ def resize_directory(
                 lossless=lossless,
                 no_upscale=no_upscale,
                 gravity=gravity,
+                target_format=target_format,
             )
             for path, output_path in planned
         ]

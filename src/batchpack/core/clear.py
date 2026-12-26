@@ -18,6 +18,7 @@ def clear_image(
     keep_geo: bool = False,
     keep_date: bool = False,
     keep_camera: bool = False,
+    strip_icc: bool = False,
     root_dir: Path | None = None,
 ) -> ImageResult:
     try:
@@ -51,7 +52,7 @@ def clear_image(
                     save_params.update({"quality": 95, "subsampling": 0})
 
             image = ImageOps.exif_transpose(image)
-            if icc := image.info.get("icc_profile"):
+            if not strip_icc and (icc := image.info.get("icc_profile")):
                 save_params["icc_profile"] = icc
 
             if keep_geo or keep_date or keep_camera:
@@ -111,6 +112,7 @@ def clear_directory(
     keep_geo: bool = False,
     keep_date: bool = False,
     keep_camera: bool = False,
+    strip_icc: bool = False,
     on_progress: Callable[[ImageResult], None] | None = None,
     root_dir: Path | None = None,
     jobs: int | None = None,
@@ -151,6 +153,7 @@ def clear_directory(
                 keep_geo=keep_geo,
                 keep_date=keep_date,
                 keep_camera=keep_camera,
+                strip_icc=strip_icc,
             )
             for path, output_path in planned
         ]
@@ -161,6 +164,5 @@ def clear_directory(
                 on_progress(result)
 
     results.sort(key=lambda result: str(result.path))
-    return FolderResult(
-        action_label="Cleared", results=results, details="Removed: EXIF, GPS, XMP"
-    )
+    details = "Removed: EXIF, GPS, XMP, ICC" if strip_icc else "Removed: EXIF, GPS, XMP"
+    return FolderResult(action_label="Cleared", results=results, details=details)

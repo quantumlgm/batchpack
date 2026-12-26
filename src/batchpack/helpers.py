@@ -55,6 +55,7 @@ def resolve_output_path(
     reserved: set[Path] | None = None,
     suffix: str | None = None,
     root_dir: Path | None = None,
+    extension: str | None = None,
 ) -> Path:
     if output_dir is not None:
         base_dir = output_dir
@@ -88,6 +89,9 @@ def resolve_output_path(
         if not force and path.stem.endswith("_cleared"):
             raise ImageSkippedError("metadata already cleared")
         output_path = (base_dir / path.name).with_stem(f"{path.stem}_cleared")
+
+    if extension is not None:
+        output_path = output_path.with_suffix(extension)
 
     if reserved is not None and output_path in reserved:
         raise ImageSkippedError("output path conflict in batch")

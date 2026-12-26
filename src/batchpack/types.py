@@ -14,6 +14,7 @@ class TargetFormat(StrEnum):
     ICO = "ico"
     BMP = "bmp"
     TIFF = "tiff"
+    GIF = "gif"
 
     @classmethod
     def _missing_(cls, value: object):
@@ -21,7 +22,7 @@ class TargetFormat(StrEnum):
             return None
 
         cleaned = value.lower().lstrip(".")
-        if cleaned == "jpg":
+        if cleaned in ("jpg", "jfif"):
             return cls.JPEG
         if cleaned == "tif":
             return cls.TIFF
@@ -43,6 +44,8 @@ class SupportedExtension(StrEnum):
     BMP = ".bmp"
     TIFF = ".tiff"
     TIF = ".tif"
+    GIF = ".gif"
+    JFIF = ".jfif"
 
 
 class OptimizePreset(StrEnum):
@@ -239,3 +242,23 @@ class InspectResult:
     has_transparency: bool
     is_progressive: bool
     exif: ExifSummary
+
+
+@dataclass(frozen=True, slots=True)
+class InspectEntry:
+    path: Path
+    status: ImageStatus
+    info: InspectResult | None = None
+    error: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class InspectDirectoryResult:
+    directory: Path
+    recursive: bool
+    total_files: int
+    valid_files: int
+    error_files: int
+    total_bytes: int
+    formats: dict[str, int]
+    entries: list[InspectEntry]

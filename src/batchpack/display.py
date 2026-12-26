@@ -17,7 +17,13 @@ from rich.progress import (
 from rich.theme import Theme
 
 from batchpack.exceptions import BatchpackError
-from batchpack.types import FolderResult, ImageResult, ImageStatus, InspectResult
+from batchpack.types import (
+    FolderResult,
+    ImageResult,
+    ImageStatus,
+    InspectDirectoryResult,
+    InspectResult,
+)
 
 theme = Theme(
     {
@@ -216,3 +222,43 @@ def print_inspect(info: InspectResult, show_exif: bool = False) -> None:
         )
     else:
         console.print("  [muted]EXIF Tags:[/muted] [value]Not found[/value]")
+
+
+def print_inspect_directory(result: InspectDirectoryResult) -> None:
+    title = result.directory.name or str(result.directory)
+    console.print(f"[brand]{title}[/brand] [muted]({result.directory})[/muted]")
+    console.print(
+        f"  [muted]Files:[/muted] [value]{result.total_files}[/value] "
+        f"([success]{result.valid_files} valid[/success], "
+        f"[error]{result.error_files} errors[/error])  "
+        f"[muted]Size:[/muted] [value]{_format_size(result.total_bytes)}[/value]"
+    )
+    formats = ", ".join(f"{name}: {count}" for name, count in result.formats.items())
+    console.print(f"  [muted]Formats:[/muted] [value]{formats or 'N/A'}[/value]")
+
+    valid_entries = [
+        entry
+        for entry in result.entries
+        if entry.status is ImageStatus.SUCCESS and entry.info is not None
+    ]
+    if valid_entries:
+        console.print("  [muted]Images:[/muted]")
+        for entry in valid_entries:
+            assert entry.info is not None
+            info = entry.info
+            console.print(
+                f"    [success]OK:[/success] [value]{entry.path}[/value] "
+                f"[muted]({info.format}, {info.width}x{info.height}, "
+                f"{_format_size(info.size_bytes)})[/muted]"
+            )
+
+    error_entries = [
+        entry for entry in result.entries if entry.status is ImageStatus.ERROR
+    ]
+    if error_entries:
+        console.print("  [muted]Problems:[/muted]")
+        for entry in error_entries:
+            console.print(
+                f"    [error]Error:[/error] [value]{entry.path}[/value] "
+                f"[muted]({entry.error})[/muted]"
+            )

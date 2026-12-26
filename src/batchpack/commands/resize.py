@@ -34,6 +34,7 @@ from batchpack.types import (
     ResizeGravity,
     ResizeMode,
     ResizePreset,
+    TargetFormat,
 )
 
 
@@ -67,6 +68,14 @@ def resize_command(
         ResizeGravity,
         typer.Option("--gravity", help="Crop anchor for cover mode."),
     ] = ResizeGravity.CENTER,
+    target_format: Annotated[
+        TargetFormat | None,
+        typer.Option(
+            "--format",
+            parser=TargetFormat,
+            help="Convert image to the specified format.",
+        ),
+    ] = None,
     jobs: JobsParam = None,
     as_json: JsonParam = False,
 ) -> None:
@@ -104,6 +113,7 @@ def resize_command(
             lossless=lossless,
             no_upscale=no_upscale,
             gravity=gravity,
+            target_format=target_format,
         )
         if as_json:
             print_json(result)
@@ -130,6 +140,7 @@ def resize_command(
                 lossless=lossless,
                 no_upscale=no_upscale,
                 gravity=gravity,
+                target_format=target_format,
                 root_dir=path,
                 jobs=jobs,
             )
@@ -149,6 +160,7 @@ def resize_command(
                     lossless=lossless,
                     no_upscale=no_upscale,
                     gravity=gravity,
+                    target_format=target_format,
                     root_dir=path,
                     jobs=jobs,
                 )
