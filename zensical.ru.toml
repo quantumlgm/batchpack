@@ -1,6 +1,6 @@
 [project]
 site_name = "batchpack"
-site_description = "Быстрая CLI-утилита для пакетной конвертации и сжатия изображений."
+site_description = "Быстрая, удобная и гибкая CLI-утилита для широкого спектра задач пакетной обработки изображений."
 docs_dir = "docs/ru"
 site_dir = "site/ru"
 repo_url = "https://github.com/quantumlgm/batchpack"
