@@ -1,4 +1,6 @@
+import io
 import json
+import random
 from pathlib import Path
 
 from PIL import Image
@@ -90,3 +92,17 @@ def test_clear_cli_reports_batch_errors(tmp_path: Path) -> None:
     assert result.exit_code == 1
     assert "bad.png" in result.output
     assert "not an image" in result.output
+
+
+def test_cli_reports_corrupted_image(tmp_path: Path) -> None:
+    data = io.BytesIO()
+    pixels = random.Random(42).randbytes(64 * 64 * 3)  # noqa: S311
+    Image.frombytes("RGB", (64, 64), pixels).save(data, format="PNG")
+    path = tmp_path / "broken.png"
+    path.write_bytes(data.getvalue()[: len(data.getvalue()) // 2])
+
+    result = runner.invoke(app, ["inspect", str(path)])
+
+    assert result.exit_code == 1
+    assert "The file is corrupted." in result.output
+    assert "Traceback" not in result.output

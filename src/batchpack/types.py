@@ -23,6 +23,8 @@ class TargetFormat(StrEnum):
         cleaned = value.lower().lstrip(".")
         if cleaned == "jpg":
             return cls.JPEG
+        if cleaned == "tif":
+            return cls.TIFF
 
         for ext in cls:
             if ext == cleaned:
@@ -40,6 +42,7 @@ class SupportedExtension(StrEnum):
     ICO = ".ico"
     BMP = ".bmp"
     TIFF = ".tiff"
+    TIF = ".tif"
 
 
 class OptimizePreset(StrEnum):

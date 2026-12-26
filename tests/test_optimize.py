@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from PIL import ExifTags, Image
 
-from batchpack.core.optimize import optimize_image
+from batchpack.core.optimize import optimize_directory, optimize_image
 from batchpack.types import ImageStatus, OptimizePreset
 
 
@@ -73,3 +73,22 @@ def test_optimize_skips_already_optimized_file(tmp_path: Path) -> None:
     assert result.status is ImageStatus.SKIPPED
     assert result.details is not None
     assert "already optimized" in result.details
+
+
+def test_optimize_directory_returns_results_sorted(tmp_path: Path) -> None:
+    paths: list[Path] = []
+    for name in ("c.png", "a.png", "b.png"):
+        path = tmp_path / name
+        Image.new("RGB", (8, 8), "green").save(path, format="PNG")
+        paths.append(path)
+
+    result = optimize_directory(
+        paths=list(reversed(paths)),
+        preset=OptimizePreset.GENTLY,
+    )
+
+    assert [item.path.name for item in result.results] == [
+        "a.png",
+        "b.png",
+        "c.png",
+    ]

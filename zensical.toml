@@ -1,6 +1,6 @@
 [project]
 site_name = "batchpack"
-site_description = "A console utility that provides a large number of tools for working with images."
+site_description = "Fast, convenient, and flexible CLI utility for a wide range of batch image processing tasks."
 docs_dir = "docs/en"
 site_dir = "site"
 repo_url = "https://github.com/quantumlgm/batchpack"

@@ -1,9 +1,10 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image, UnidentifiedImageError
 
 from batchpack.exceptions import (
-    BatchpackError,
     CorruptedImageError,
     ImageNotFoundError,
     ImageTooLargeError,
@@ -12,7 +13,35 @@ from batchpack.exceptions import (
 from batchpack.types import SupportedExtension
 
 
-def image_check(path: Path):
+def _load_image(path: Path) -> Image.Image:
+    try:
+        image = Image.open(path)
+    except UnidentifiedImageError as err:
+        raise InvalidImageError() from err
+    except Image.DecompressionBombError as err:
+        raise ImageTooLargeError() from err
+    except OSError as err:
+        raise CorruptedImageError() from err
+
+    try:
+        image.load()
+    except UnidentifiedImageError as err:
+        image.close()
+        raise InvalidImageError() from err
+    except Image.DecompressionBombError as err:
+        image.close()
+        raise ImageTooLargeError() from err
+    except OSError as err:
+        image.close()
+        raise CorruptedImageError() from err
+    except BaseException:
+        image.close()
+        raise
+    return image
+
+
+@contextmanager
+def checked_image(path: Path) -> Iterator[Image.Image]:
     if not path.is_file():
         raise ImageNotFoundError(path)
 
@@ -22,15 +51,13 @@ def image_check(path: Path):
     if path.stat().st_size == 0:
         raise CorruptedImageError()
 
+    image = _load_image(path)
     try:
-        with Image.open(path) as image:
-            image.verify()
+        yield image
+    finally:
+        image.close()
 
-        with Image.open(path) as image:
-            image.load()
-    except BatchpackError:
-        raise
-    except UnidentifiedImageError as err:
-        raise InvalidImageError() from err
-    except Image.DecompressionBombError as err:
-        raise ImageTooLargeError() from err
+
+def image_check(path: Path) -> None:
+    with checked_image(path):
+        pass

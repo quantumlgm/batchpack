@@ -1,10 +1,10 @@
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor, as_completed
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, JpegImagePlugin
 
-from batchpack.core.checks import image_check
+from batchpack.core.checks import checked_image
 from batchpack.exceptions import (
     BatchpackError,
     ImageSkippedError,
@@ -103,60 +103,65 @@ def resize_image(
     validate_resize_options(preset=preset, width=width, height=height)
 
     try:
-        image_check(path=path)
-    except (BatchpackError, OSError) as err:
-        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
+        with checked_image(path) as image:
+            if output_path is None:
+                suffix = resize_output_suffix(preset=preset, width=width, height=height)
+                try:
+                    output_path = resolve_output_path(
+                        path=path,
+                        force=force,
+                        output_dir=output_dir,
+                        suffix=suffix,
+                    )
+                except ImageSkippedError as err:
+                    return ImageResult(
+                        path=path,
+                        status=ImageStatus.SKIPPED,
+                        details=str(err),
+                    )
 
-    if output_path is None:
-        suffix = resize_output_suffix(preset=preset, width=width, height=height)
-        try:
-            output_path = resolve_output_path(
-                path=path,
-                force=force,
-                output_dir=output_dir,
-                suffix=suffix,
+            bytes_before = path.stat().st_size
+            save_format = image.format or path.suffix.lstrip(".").upper()
+            save_params: dict = {}
+            if save_format == "JPEG":
+                if quantization := getattr(image, "quantization", None):
+                    save_params["qtables"] = quantization
+                sampling = JpegImagePlugin.get_sampling(image)
+                if sampling in (0, 1, 2):
+                    save_params["subsampling"] = sampling
+                if "qtables" not in save_params:
+                    save_params.update({"quality": 95, "subsampling": 0})
+
+            image = ImageOps.exif_transpose(image)
+            dimensions_before = image.size
+
+            if icc := image.info.get("icc_profile"):
+                save_params["icc_profile"] = icc
+            if exif := image.info.get("exif"):
+                save_params["exif"] = exif
+
+            resized = _resize_pixels(
+                image,
+                preset=preset,
+                mode=mode,
+                width=width,
+                height=height,
             )
-        except ImageSkippedError as err:
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            resized.save(output_path, format=save_format, **save_params)
+            bytes_after = output_path.stat().st_size
+
             return ImageResult(
                 path=path,
-                status=ImageStatus.SKIPPED,
-                details=str(err),
+                output=output_path,
+                status=ImageStatus.SUCCESS,
+                bytes_before=bytes_before,
+                bytes_after=bytes_after,
+                dimensions_before=dimensions_before,
+                dimensions_after=resized.size,
             )
-
-    bytes_before = path.stat().st_size
-    with Image.open(path) as image:
-        save_format = image.format or path.suffix.lstrip(".").upper()
-        image = ImageOps.exif_transpose(image)
-        dimensions_before = image.size
-
-        save_params: dict = {}
-        if save_format == "JPEG":
-            save_params.update({"quality": 95, "subsampling": 0})
-        if icc := image.info.get("icc_profile"):
-            save_params["icc_profile"] = icc
-        if exif := image.info.get("exif"):
-            save_params["exif"] = exif
-
-        resized = _resize_pixels(
-            image,
-            preset=preset,
-            mode=mode,
-            width=width,
-            height=height,
-        )
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        resized.save(output_path, format=save_format, **save_params)
-        bytes_after = output_path.stat().st_size
-
-    return ImageResult(
-        path=path,
-        output=output_path,
-        status=ImageStatus.SUCCESS,
-        bytes_before=bytes_before,
-        bytes_after=bytes_after,
-        dimensions_before=dimensions_before,
-        dimensions_after=resized.size,
-    )
+    except (BatchpackError, OSError) as err:
+        return ImageResult(path=path, status=ImageStatus.ERROR, error=str(err))
 
 
 def resize_directory(
@@ -176,7 +181,7 @@ def resize_directory(
     planned: list[tuple[Path, Path]] = []
     results: list[ImageResult] = []
 
-    for path in paths:
+    for path in sorted(paths, key=str):
         try:
             output_path = resolve_output_path(
                 path=path,
@@ -211,12 +216,13 @@ def resize_directory(
             )
             for path, output_path in planned
         ]
-        for task in as_completed(tasks):
+        for task in tasks:
             result = task.result()
             results.append(result)
             if on_progress is not None:
                 on_progress(result)
 
+    results.sort(key=lambda result: str(result.path))
     details = f"Preset: {preset}" if preset is not None else f"Mode: {mode}"
     return FolderResult(
         action_label="Resized",

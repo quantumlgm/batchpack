@@ -1,4 +1,7 @@
+import io
+import random
 from pathlib import Path
+from typing import Any
 
 import pytest
 import typer
@@ -12,6 +15,7 @@ from batchpack.exceptions import (
     InvalidImageError,
 )
 from batchpack.helpers import collect_paths, validate_input_path
+from batchpack.types import SupportedExtension, TargetFormat
 
 
 def test_image_check_rejects_missing_file(tmp_path: Path) -> None:
@@ -68,3 +72,57 @@ def test_validate_input_path_rejects_recursive_for_file(tmp_path: Path) -> None:
 
     with pytest.raises(typer.BadParameter):
         validate_input_path(path, recursive=True)
+
+
+@pytest.mark.parametrize(
+    ("image_format", "suffix"), [("PNG", ".png"), ("JPEG", ".jpg")]
+)
+def test_image_check_rejects_truncated_image(
+    tmp_path: Path, image_format: str, suffix: str
+) -> None:
+    data = io.BytesIO()
+    pixels = random.Random(42).randbytes(64 * 64 * 3)  # noqa: S311
+    Image.frombytes("RGB", (64, 64), pixels).save(data, format=image_format)
+    path = tmp_path / f"truncated{suffix}"
+    path.write_bytes(data.getvalue()[: len(data.getvalue()) // 2])
+
+    with pytest.raises(CorruptedImageError):
+        image_check(path)
+
+
+def test_image_check_opens_image_once(
+    monkeypatch: pytest.MonkeyPatch, png_image: Path
+) -> None:
+    opened: list[Any] = []
+    original_open = Image.open
+
+    def counting_open(*args: Any, **kwargs: Any) -> Image.Image:
+        opened.append(args[0])
+        return original_open(*args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", counting_open)
+
+    image_check(png_image)
+
+    assert opened == [png_image]
+
+
+def test_collect_paths_is_sorted_and_includes_tif(tmp_path: Path) -> None:
+    for name, image_format in (
+        ("c.png", "PNG"),
+        ("a.tif", "TIFF"),
+        ("b.jpg", "JPEG"),
+    ):
+        Image.new("RGB", (4, 4), "red").save(tmp_path / name, format=image_format)
+
+    assert [p.name for p in collect_paths(tmp_path)] == [
+        "a.tif",
+        "b.jpg",
+        "c.png",
+    ]
+
+
+def test_tif_extension_and_format_alias() -> None:
+    assert ".tif" in SupportedExtension
+    assert TargetFormat(".tif") is TargetFormat.TIFF
+    assert TargetFormat("tif") is TargetFormat.TIFF

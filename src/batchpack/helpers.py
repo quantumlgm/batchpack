@@ -14,11 +14,14 @@ from batchpack.types import (
 def collect_paths(path: Path, recursive: bool = False) -> list[Path]:
     entries = path.rglob("*") if recursive else path.iterdir()
 
-    paths = [
-        item
-        for item in entries
-        if item.is_file() and item.suffix.lower() in SupportedExtension
-    ]
+    paths = sorted(
+        (
+            item
+            for item in entries
+            if item.is_file() and item.suffix.lower() in SupportedExtension
+        ),
+        key=str,
+    )
 
     if not paths:
         raise EmptyDirectoryError(path.name)

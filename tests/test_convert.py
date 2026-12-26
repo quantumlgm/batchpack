@@ -102,3 +102,42 @@ def test_convert_directory_processes_files(tmp_path: Path) -> None:
     assert len(progress) == 2
     assert (tmp_path / "a.webp").is_file()
     assert (tmp_path / "b.webp").is_file()
+
+
+def test_convert_tif_to_png_and_skip_tiff_alias(tmp_path: Path) -> None:
+    source = tmp_path / "scan.tif"
+    Image.new("RGB", (8, 8), "red").save(source, format="TIFF")
+
+    converted = convert_image(path=source, target_format=TargetFormat.PNG)
+
+    assert converted.status is ImageStatus.SUCCESS
+    assert converted.output == tmp_path / "scan.png"
+    assert converted.output is not None
+    with Image.open(converted.output) as image:
+        assert image.format == "PNG"
+
+    skipped = convert_image(path=source, target_format=TargetFormat.TIFF)
+
+    assert skipped.status is ImageStatus.SKIPPED
+    assert skipped.details is not None
+    assert "already in TIFF format" in skipped.details
+
+
+def test_convert_directory_returns_results_sorted(tmp_path: Path) -> None:
+    paths: list[Path] = []
+    for name in ("c.png", "a.png", "b.png"):
+        path = tmp_path / name
+        Image.new("RGB", (8, 8), "green").save(path, format="PNG")
+        paths.append(path)
+
+    result = convert_directory(
+        paths=list(reversed(paths)),
+        target_format=TargetFormat.WEBP,
+    )
+
+    assert [item.path.name for item in result.results] == [
+        "a.png",
+        "b.png",
+        "c.png",
+    ]
+    assert result.success_count == 3
